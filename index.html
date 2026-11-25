@@ -1586,7 +1586,8 @@
               <table class="w-full text-left text-sm">
                 <thead class="border-b bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
-                    <th class="px-3 py-2.5">SKU / Medicamento</th>
+                    <th class="px-3 py-2.5">Código</th>
+                    <th class="px-3 py-2.5">Medicamento</th>
                     <th class="px-3 py-2.5">Compra (Costo)</th>
                     <th class="px-3 py-2.5">Venta</th>
                     ${BRANCHES.map(b => `<th class="px-3 py-2.5">${b.name}</th>`).join('')}
@@ -1609,8 +1610,12 @@
                     const marginPct = costVal > 0 ? Math.round(((priceVal - costVal) / costVal) * 100) : 0;
                     return `
                       <tr class="hover:bg-slate-50">
+                        <td class="px-3 py-2.5 whitespace-nowrap">
+                          <div class="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">${p.sku || p.id}</div>
+                          ${p.barcode ? `<div class="mt-0.5 font-mono text-[10px] text-slate-400">${p.barcode}</div>` : ''}
+                        </td>
                         <td class="px-3 py-2.5">
-                          <div class="font-bold text-slate-900">${p.name} <span class="ml-1 font-mono text-[11px] font-normal text-slate-400">${p.sku || p.id}</span></div>
+                          <div class="font-bold text-slate-900">${p.name}</div>
                           <div class="text-xs text-slate-500">${p.active} · ${p.pres}${p.dept ? ` · ${p.dept}` : ''}</div>
                         </td>
                         <td class="px-3 py-2.5 whitespace-nowrap">
@@ -1653,13 +1658,13 @@
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr><th class="px-4 py-2.5">Sucursal</th><th class="px-4 py-2.5">Medicamento</th><th class="px-4 py-2.5">Lote</th><th class="px-4 py-2.5">Pasillo</th><th class="px-4 py-2.5">Stock</th><th class="px-4 py-2.5">Vencimiento</th></tr>
+                  <tr><th class="px-4 py-2.5">Código</th><th class="px-4 py-2.5">Sucursal</th><th class="px-4 py-2.5">Medicamento</th><th class="px-4 py-2.5">Lote</th><th class="px-4 py-2.5">Pasillo</th><th class="px-4 py-2.5">Stock</th><th class="px-4 py-2.5">Vencimiento</th></tr>
                 </thead>
                 <tbody class="divide-y">
                   ${fLots.map(l => {
                     const p = PRODUCTS.find(x => x.id === l.productId);
                     const isHl = state.highlightProductId === l.productId && (!state.highlightBranchId || state.highlightBranchId === l.branchId);
-                    return `<tr class="${isHl ? 'bg-amber-100/80 font-semibold' : 'hover:bg-slate-50'}"><td class="px-4 py-2.5">${l.branchId}</td><td class="px-4 py-2.5 font-semibold">${p.name}</td><td class="px-4 py-2.5 font-mono text-xs">${l.lot}</td><td class="px-4 py-2.5 text-xs text-slate-500">${l.aisle}</td><td class="px-4 py-2.5 font-bold ${l.qty <= 5 ? 'text-rose-700' : ''}">${l.qty}</td><td class="px-4 py-2.5">${l.expiry}</td></tr>`;
+                    return `<tr class="${isHl ? 'bg-amber-100/80 font-semibold' : 'hover:bg-slate-50'}"><td class="px-4 py-2.5 font-mono text-xs font-bold text-slate-700">${p.sku || p.id}</td><td class="px-4 py-2.5">${l.branchId}</td><td class="px-4 py-2.5 font-semibold">${p.name}</td><td class="px-4 py-2.5 font-mono text-xs">${l.lot}</td><td class="px-4 py-2.5 text-xs text-slate-500">${l.aisle}</td><td class="px-4 py-2.5 font-bold ${l.qty <= 5 ? 'text-rose-700' : ''}">${l.qty}</td><td class="px-4 py-2.5">${l.expiry}</td></tr>`;
                   }).join('')}
                 </tbody>
               </table>
