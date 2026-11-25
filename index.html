@@ -155,7 +155,7 @@
         name: 'Administrador',
         color: 'bg-indigo-500 text-white',
         protected: true,
-        permissions: ['dashboard', 'pos', 'inventory', 'payroll', 'roles', 'history'],
+        permissions: ['dashboard', 'pos', 'inventory', 'providers', 'payroll', 'roles', 'history'],
       },
       {
         id: 'ROL-FACT',
@@ -234,6 +234,39 @@
       });
       if (USER_HISTORY.length > 1000) USER_HISTORY.length = 1000;
       try { localStorage.setItem('farma_user_history_v1', JSON.stringify(USER_HISTORY)); } catch {}
+    }
+
+    let PROVIDERS = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('farma_providers_v1') || 'null');
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+      } catch { /* ignore */ }
+      const byLab = {};
+      PRODUCTS.forEach(p => {
+        const lab = (p.lab || 'Distribuidora General').trim();
+        if (!byLab[lab]) byLab[lab] = [];
+        byLab[lab].push(p.id);
+      });
+      return Object.keys(byLab).sort().map((lab, idx) => {
+        const num = idx + 1;
+        const slug = lab.toLowerCase().replace(/[^a-z0-9]+/g, '');
+        return {
+          id: 'PROV-' + String(num).padStart(3, '0'),
+          name: lab,
+          rnc: `101-${String(45000 + num * 137).slice(0, 5)}-${(num % 9) + 1}`,
+          contact: `Ejecutivo ${lab}`,
+          phone: `809-${String(540 + num).padStart(3, '0')}-${String(1000 + num * 73).slice(0, 4)}`,
+          email: `ventas@${slug || 'proveedor'}.com.do`,
+          address: `Santo Domingo, Rep. Dom.`,
+          paymentTerms: num % 2 === 0 ? 'Crédito 30 días' : 'Crédito 15 días',
+          notes: `Suplidor oficial de ${lab}`,
+          productIds: byLab[lab]
+        };
+      });
+    })();
+
+    function saveProvidersToStorage() {
+      try { localStorage.setItem('farma_providers_v1', JSON.stringify(PROVIDERS)); } catch {}
     }
 
     let SALES = [
@@ -339,7 +372,11 @@
       hisQuery: '',
       hisUser: 'ALL',
       hisCat: 'ALL',
-      hisDate: ''
+      hisDate: '',
+      provQuery: '',
+      expandedProvId: null,
+      provModal: null,
+      provProdFilter: ''
     };
 
     const fmt = (n) => 'RD$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -375,6 +412,7 @@
         { id: 'dashboard', label: 'Dashboard Ejecutivo', icon: '📊' },
         { id: 'pos', label: 'Facturación (POS)', icon: '🧾' },
         { id: 'inventory', label: 'Inventario & Traslados', icon: '💊' },
+        { id: 'providers', label: 'Proveedores', icon: '🚚' },
         { id: 'payroll', label: 'Nómina & Empleados', icon: '👥' },
         { id: 'roles', label: 'Roles y Usuarios', icon: '🔐' },
         { id: 'history', label: 'Historial de Usuarios', icon: '🕒' },
@@ -2148,11 +2186,292 @@
       if (state.tab === 'dashboard') renderDashboard(content);
       else if (state.tab === 'pos') renderPOS(content);
       else if (state.tab === 'inventory') renderInventory(content);
+      else if (state.tab === 'providers') renderProviders(content);
       else if (state.tab === 'payroll') renderPayroll(content);
       else if (state.tab === 'roles') renderRolesAndUsers(content);
       else if (state.tab === 'history') renderUserHistory(content);
       else if (state.tab === 'alerts') renderAlertsView(content);
       renderProductModal();
+      renderProviderModal();
+    }
+
+    function renderProviders(container) {
+      const pq = (state.provQuery || '').trim().toLowerCase();
+      const matched = PROVIDERS.filter(pr => {
+        if (!pq) return true;
+        if (pr.name.toLowerCase().includes(pq) || (pr.rnc && pr.rnc.toLowerCase().includes(pq)) || (pr.phone && pr.phone.toLowerCase().includes(pq)) || (pr.contact && pr.contact.toLowerCase().includes(pq))) return true;
+        const prods = (pr.productIds || []).map(pid => PRODUCTS.find(x => x.id === pid)).filter(Boolean);
+        return prods.some(p => p.name.toLowerCase().includes(pq) || p.active.toLowerCase().includes(pq) || (p.sku && p.sku.toLowerCase().includes(pq)));
+      });
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">🚚 Directorio de Proveedores <span class="ml-1 text-xs font-normal text-slate-500">(${matched.length} de ${PROVIDERS.length})</span></h3>
+                <p class="text-xs text-slate-500">Datos generales, condiciones de pago y productos que suministra cada proveedor</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="prov-search-input" type="text" value="${state.provQuery || ''}" oninput="state.provQuery=this.value; renderProviders(document.getElementById('main-content')); setTimeout(()=>{const el=document.getElementById('prov-search-input'); if(el){el.focus(); el.setSelectionRange(el.value.length,el.value.length);}},0);" placeholder="Buscar proveedor, RNC o producto..." class="w-full sm:w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none">
+                <button type="button" onclick="openProviderModal(null)" class="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">➕ Agregar Proveedor</button>
+              </div>
+            </div>
+
+            ${matched.length === 0 ? `
+              <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-400">No se encontraron proveedores con esa búsqueda.</div>
+            ` : `
+              <div class="space-y-3">
+                ${matched.map(pr => {
+                  const prods = (pr.productIds || []).map(pid => PRODUCTS.find(x => x.id === pid)).filter(Boolean);
+                  const isOpen = state.expandedProvId === pr.id;
+                  return `
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50/40 transition hover:border-slate-300">
+                      <div class="flex flex-wrap items-start justify-between gap-4 p-4">
+                        <div class="space-y-1">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-md bg-indigo-100 px-2 py-0.5 font-mono text-[11px] font-bold text-indigo-800">${pr.id}</span>
+                            <h4 class="text-base font-extrabold text-slate-900">${pr.name}</h4>
+                            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">${pr.paymentTerms || 'Contado'}</span>
+                          </div>
+                          <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+                            <span><b>RNC:</b> ${pr.rnc || 'N/A'}</span>
+                            <span><b>Contacto:</b> ${pr.contact || 'N/A'}</span>
+                            <span><b>Tel:</b> ${pr.phone || 'N/A'}</span>
+                            <span><b>Correo:</b> ${pr.email || 'N/A'}</span>
+                          </div>
+                          <div class="text-xs text-slate-500">
+                            <span><b>Dirección:</b> ${pr.address || 'N/A'}</span>
+                            ${pr.notes ? ` · <span>${pr.notes}</span>` : ''}
+                          </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <button type="button" onclick="state.expandedProvId = (state.expandedProvId === '${pr.id}' ? null : '${pr.id}'); renderProviders(document.getElementById('main-content'))" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
+                            📦 ${isOpen ? 'Ocultar' : 'Ver'} Productos (${prods.length})
+                          </button>
+                          <button type="button" onclick="openProviderModal('${pr.id}')" class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100">✏️ Editar</button>
+                          <button type="button" onclick="deleteProvider('${pr.id}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">🗑️ Eliminar</button>
+                        </div>
+                      </div>
+
+                      ${isOpen ? `
+                        <div class="border-t border-slate-200 bg-white p-4 rounded-b-2xl">
+                          <div class="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-600">Productos que suministra ${pr.name} (${prods.length})</div>
+                          ${prods.length === 0 ? `
+                            <p class="text-xs text-slate-400">Este proveedor aún no tiene productos asignados. Haz clic en "Editar" para asignarle productos.</p>
+                          ` : `
+                            <div class="max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+                              <table class="w-full text-left text-xs">
+                                <thead class="sticky top-0 border-b bg-slate-50 uppercase text-slate-500">
+                                  <tr>
+                                    <th class="px-3 py-2">Código</th>
+                                    <th class="px-3 py-2">Medicamento</th>
+                                    <th class="px-3 py-2">Presentación</th>
+                                    <th class="px-3 py-2 text-right">Precio Compra</th>
+                                    <th class="px-3 py-2 text-right">Precio Venta</th>
+                                  </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                  ${prods.map(p => `
+                                    <tr class="hover:bg-slate-50">
+                                      <td class="px-3 py-2 font-mono font-bold text-slate-700">${p.sku || p.id}</td>
+                                      <td class="px-3 py-2">
+                                        <div class="font-bold text-slate-900">${p.name}</div>
+                                        <div class="text-[11px] text-slate-500">${p.active}</div>
+                                      </td>
+                                      <td class="px-3 py-2 text-slate-600">${p.pres}</td>
+                                      <td class="px-3 py-2 text-right font-bold text-slate-700">${fmt(p.cost || 0)}</td>
+                                      <td class="px-3 py-2 text-right font-bold text-blue-700">${fmt(p.price || 0)}</td>
+                                    </tr>
+                                  `).join('')}
+                                </tbody>
+                              </table>
+                            </div>
+                          `}
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openProviderModal(provId) {
+      state.provProdFilter = '';
+      if (!provId) {
+        const nextNum = PROVIDERS.length + 1;
+        state.provModal = {
+          mode: 'ADD',
+          id: 'PROV-' + String(nextNum).padStart(3, '0') + '-' + String(Date.now()).slice(-3),
+          name: '',
+          rnc: '',
+          contact: '',
+          phone: '',
+          email: '',
+          address: '',
+          paymentTerms: 'Crédito 30 días',
+          notes: '',
+          productIds: []
+        };
+      } else {
+        const pr = PROVIDERS.find(x => x.id === provId);
+        if (!pr) return;
+        state.provModal = {
+          mode: 'EDIT',
+          ...pr,
+          productIds: [...(pr.productIds || [])]
+        };
+      }
+      renderProviderModal();
+    }
+
+    function toggleProvProduct(prodId) {
+      if (!state.provModal) return;
+      const idx = state.provModal.productIds.indexOf(prodId);
+      if (idx >= 0) state.provModal.productIds.splice(idx, 1);
+      else state.provModal.productIds.push(prodId);
+      const countEl = document.getElementById('prov-sel-count');
+      if (countEl) countEl.textContent = state.provModal.productIds.length;
+    }
+
+    function saveProviderModal(e) {
+      e.preventDefault();
+      const f = e.target;
+      const m = state.provModal;
+      if (!m) return;
+
+      const provData = {
+        id: m.id,
+        name: f.name.value.trim(),
+        rnc: f.rnc.value.trim(),
+        contact: f.contact.value.trim(),
+        phone: f.phone.value.trim(),
+        email: f.email.value.trim(),
+        address: f.address.value.trim(),
+        paymentTerms: f.paymentTerms.value,
+        notes: f.notes.value.trim(),
+        productIds: [...m.productIds]
+      };
+
+      if (m.mode === 'ADD') {
+        PROVIDERS.unshift(provData);
+      } else {
+        const idx = PROVIDERS.findIndex(x => x.id === m.id);
+        if (idx >= 0) PROVIDERS[idx] = provData;
+      }
+
+      logUserAction('Proveedores', m.mode === 'ADD' ? 'Agregó proveedor' : 'Editó proveedor', `${provData.name} (RNC: ${provData.rnc || 'N/A'}) · ${provData.productIds.length} producto(s)`);
+      saveProvidersToStorage();
+      state.provModal = null;
+      renderApp();
+    }
+
+    function deleteProvider(provId) {
+      const pr = PROVIDERS.find(x => x.id === provId);
+      if (!pr) return;
+      if (!confirm(`¿Seguro que desea eliminar al proveedor "${pr.name}"?`)) return;
+      PROVIDERS = PROVIDERS.filter(x => x.id !== provId);
+      if (state.expandedProvId === provId) state.expandedProvId = null;
+      logUserAction('Proveedores', 'Eliminó proveedor', `${pr.name} (${pr.id})`);
+      saveProvidersToStorage();
+      renderApp();
+    }
+
+    function renderProviderModal() {
+      let root = document.getElementById('prov-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'prov-modal-root';
+        document.body.appendChild(root);
+      }
+      const m = state.provModal;
+      if (!m) { root.innerHTML = ''; return; }
+
+      const fq = (state.provProdFilter || '').trim().toLowerCase();
+      const prodMatches = PRODUCTS.filter(p => !fq || p.name.toLowerCase().includes(fq) || p.active.toLowerCase().includes(fq) || (p.sku && p.sku.toLowerCase().includes(fq))).slice(0, 60);
+
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div class="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="mb-4 flex items-center justify-between border-b pb-3">
+              <h3 class="text-lg font-bold text-slate-900">${m.mode === 'ADD' ? '➕ Agregar Nuevo Proveedor' : '✏️ Editar Proveedor'}</h3>
+              <button type="button" onclick="state.provModal=null; renderProviderModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <form onsubmit="saveProviderModal(event)" class="space-y-4 text-sm">
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Nombre / Razón Social *</label>
+                  <input name="name" required value="${(m.name || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-blue-500 focus:outline-none">
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">RNC / Cédula</label>
+                  <input name="rnc" value="${(m.rnc || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs">
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Persona de Contacto</label>
+                  <input name="contact" value="${(m.contact || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Teléfono</label>
+                  <input name="phone" value="${(m.phone || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Correo Electrónico</label>
+                  <input name="email" type="email" value="${(m.email || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Condición de Pago</label>
+                  <select name="paymentTerms" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                    <option value="Contado" ${m.paymentTerms==='Contado'?'selected':''}>Contado</option>
+                    <option value="Crédito 15 días" ${m.paymentTerms==='Crédito 15 días'?'selected':''}>Crédito 15 días</option>
+                    <option value="Crédito 30 días" ${m.paymentTerms==='Crédito 30 días'?'selected':''}>Crédito 30 días</option>
+                    <option value="Crédito 60 días" ${m.paymentTerms==='Crédito 60 días'?'selected':''}>Crédito 60 días</option>
+                  </select>
+                </div>
+                <div class="md:col-span-2">
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Dirección</label>
+                  <input name="address" value="${(m.address || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="mb-1 block text-xs font-bold text-slate-700">Notas Generales</label>
+                  <input name="notes" value="${(m.notes || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase text-slate-700">Productos que vende este proveedor (<span id="prov-sel-count">${m.productIds.length}</span> seleccionados)</span>
+                  <input id="prov-prod-filter" type="text" value="${state.provProdFilter || ''}" oninput="state.provProdFilter=this.value; renderProviderModal(); setTimeout(()=>{const el=document.getElementById('prov-prod-filter'); if(el){el.focus(); el.setSelectionRange(el.value.length,el.value.length);}},0);" placeholder="Filtrar medicamentos..." class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-blue-500 focus:outline-none">
+                </div>
+                <div class="max-h-48 overflow-y-auto divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                  ${prodMatches.map(p => {
+                    const checked = m.productIds.includes(p.id);
+                    return `
+                      <label class="flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs hover:bg-blue-50">
+                        <span class="flex items-center gap-2">
+                          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleProvProduct('${p.id}')">
+                          <span class="font-mono text-[11px] text-slate-500">${p.sku || p.id}</span>
+                          <span class="font-bold text-slate-900">${p.name}</span>
+                        </span>
+                        <span class="text-[11px] text-slate-500">Compra: ${fmt(p.cost || 0)}</span>
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2 border-t pt-3">
+                <button type="button" onclick="state.provModal=null; renderProviderModal()" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+                <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700">💾 Guardar Proveedor</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
     }
 
     function renderUserHistory(container) {
