@@ -155,14 +155,14 @@
         name: 'Administrador',
         color: 'bg-indigo-500 text-white',
         protected: true,
-        permissions: ['dashboard', 'pos', 'inventory', 'providers', 'payroll', 'roles', 'history'],
+        permissions: ['dashboard', 'pos', 'inventory', 'providers', 'poskit', 'payroll', 'roles', 'history'],
       },
       {
         id: 'ROL-FACT',
         name: 'Facturación',
         color: 'bg-emerald-500 text-white',
         protected: false,
-        permissions: ['pos'],
+        permissions: ['pos', 'poskit'],
       },
       {
         id: 'ROL-INV',
@@ -267,6 +267,85 @@
 
     function saveProvidersToStorage() {
       try { localStorage.setItem('farma_providers_v1', JSON.stringify(PROVIDERS)); } catch {}
+    }
+
+    let POS_KIT = (() => {
+      const defaults = {
+        scannerType: 'OMNI_2D',
+        scannerAutoAdd: true,
+        scannerBeep: true,
+        terminalMode: 'TOUCH',
+        receiptPrinter: '80mm',
+        receiptAutoPrint: true,
+        labelSize: '50x25mm',
+        cashDrawerAutoOpen: true,
+        cashDrawerPortStatus: 'Listo (RJ11 vía Impresora Térmica)'
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem('farma_pos_kit_v1') || 'null');
+        if (saved && typeof saved === 'object') return { ...defaults, ...saved };
+      } catch {}
+      return defaults;
+    })();
+
+    function savePosKit() {
+      try { localStorage.setItem('farma_pos_kit_v1', JSON.stringify(POS_KIT)); } catch {}
+    }
+
+    let posKitSerialPort = null;
+    let posKitState = {
+      scanTestQuery: '',
+      scanTestResult: null,
+      labelSearch: '',
+      labelQueue: [],
+      drawerNotice: null
+    };
+
+    function playScannerBeep(freq = 1250, duration = 0.08) {
+      if (!POS_KIT.scannerBeep) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch {}
+    }
+
+    async function triggerCashDrawer(reason) {
+      playScannerBeep(780, 0.14);
+      if (posKitSerialPort && posKitSerialPort.writable) {
+        try {
+          const writer = posKitSerialPort.writable.getWriter();
+          await writer.write(new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA]));
+          writer.releaseLock();
+        } catch {}
+      }
+      posKitState.drawerNotice = `🔓 Gaveta abierta (${reason}) · ${new Date().toLocaleTimeString('es-DO')}`;
+      logUserAction('POS / Caja', 'Abrió gaveta de dinero', reason);
+      if (state.tab === 'poskit') renderPosKit(document.getElementById('main-content'));
+    }
+
+    function renderBarcodeSvg(code) {
+      const str = String(code || '0000000000000');
+      let x = 4;
+      const bars = [];
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        const w1 = (c % 2) + 1;
+        const w2 = ((c >> 2) % 2) + 1;
+        bars.push(`<rect x="${x}" y="2" width="${w1}" height="28" fill="#0f172a"/>`);
+        x += w1 + 1;
+        bars.push(`<rect x="${x}" y="2" width="${w2}" height="28" fill="#0f172a"/>`);
+        x += w2 + 2;
+      }
+      return `<svg viewBox="0 0 ${x + 4} 34" class="h-9 w-full max-w-[180px]" preserveAspectRatio="none">${bars.join('')}</svg>`;
     }
 
     let SALES = [
@@ -413,6 +492,7 @@
         { id: 'pos', label: 'Facturación (POS)', icon: '🧾' },
         { id: 'inventory', label: 'Inventario & Traslados', icon: '💊' },
         { id: 'providers', label: 'Proveedores', icon: '🚚' },
+        { id: 'poskit', label: 'Kit Punto de Venta', icon: '🖥️' },
         { id: 'payroll', label: 'Nómina & Empleados', icon: '👥' },
         { id: 'roles', label: 'Roles y Usuarios', icon: '🔐' },
         { id: 'history', label: 'Historial de Usuarios', icon: '🕒' },
@@ -1406,17 +1486,18 @@
 
       if (m === 'TICKET' && state.lastTicket) {
         const t = state.lastTicket;
+        const is58 = POS_KIT.receiptPrinter === '58mm';
         return `
           <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="w-full ${is58 ? 'max-w-[270px]' : 'max-w-[360px]'} rounded-2xl bg-white p-5 shadow-2xl">
               <div class="no-print mb-3 flex items-center justify-between">
-                <span class="font-bold text-emerald-700 text-sm">✓ Factura ${t.id} Emitida</span>
+                <span class="font-bold text-emerald-700 text-xs">✓ Factura ${t.id} (${POS_KIT.receiptPrinter})</span>
                 <div class="flex gap-2">
                   <button onclick="window.print()" class="rounded bg-blue-600 px-3 py-1 text-xs font-bold text-white">Imprimir</button>
                   ${closeBtn}
                 </div>
               </div>
-              <div class="rounded-xl border bg-slate-50 p-4 font-mono text-xs">
+              <div class="rounded-xl border bg-slate-50 p-3 font-mono ${is58 ? 'text-[10px]' : 'text-xs'}">
                 <p class="text-center font-bold text-sm">${branch.name.toUpperCase()}</p>
                 <p class="text-center">RNC: ${branch.rnc}</p>
                 <div class="my-2 border-y border-dashed py-2">
@@ -1424,9 +1505,9 @@
                   <p>Cliente: ${t.clientName}</p>
                   <p>Facturador: ${t.cashier}</p>
                 </div>
-                ${t.lines.map(l=>`<div class="flex justify-between"><span>${l.qty}x ${l.name} [${l.lot}]</span><span>$${l.total.toFixed(2)}</span></div>`).join('')}
+                ${t.lines.map(l=>`<div class="flex justify-between gap-2"><span>${l.qty}x ${l.name} [${l.lot}]</span><span>RD$${l.total.toFixed(2)}</span></div>`).join('')}
                 <div class="mt-2 border-t border-dashed pt-2 font-bold flex justify-between text-sm">
-                  <span>TOTAL (${t.method})</span><span>$${t.total.toFixed(2)}</span>
+                  <span>TOTAL (${t.method})</span><span>RD$${t.total.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -1452,6 +1533,7 @@
         return;
       }
       addCart(p.id, activeBranchId, stock);
+      playScannerBeep();
       state.pos.inlineQuery = '';
       renderPOS(document.getElementById('main-content'));
       setTimeout(() => document.getElementById('pos-inline-input')?.focus(), 0);
@@ -1539,9 +1621,12 @@
       });
 
       logUserAction('Facturación', 'Emitió factura', `Factura ${id} (NCF: ${ncf}) · Cliente: ${client.name} · Total: ${fmt(totals.total)}`, branchId);
+      if (POS_KIT.cashDrawerAutoOpen && state.paymentMethod === 'EFECTIVO') {
+        triggerCashDrawer(`Factura ${id} en efectivo`);
+      }
 
       state.lastTicket = { id, ncf, clientName: client.name, cashier: state.pos.cashier, total: totals.total, method: state.paymentMethod, lines: ticketLines };
-      const shouldPrint = state.pos.autoPrint;
+      const shouldPrint = state.pos.autoPrint || POS_KIT.receiptAutoPrint;
       posResetInvoice();
       if (shouldPrint) state.pos.modal = 'TICKET';
       else state.pos.msg = `Factura ${id} (NCF: ${ncf}) guardada.`;
@@ -2187,12 +2272,300 @@
       else if (state.tab === 'pos') renderPOS(content);
       else if (state.tab === 'inventory') renderInventory(content);
       else if (state.tab === 'providers') renderProviders(content);
+      else if (state.tab === 'poskit') renderPosKit(content);
       else if (state.tab === 'payroll') renderPayroll(content);
       else if (state.tab === 'roles') renderRolesAndUsers(content);
       else if (state.tab === 'history') renderUserHistory(content);
       else if (state.tab === 'alerts') renderAlertsView(content);
       renderProductModal();
       renderProviderModal();
+    }
+
+    function posKitRunScanTest() {
+      const q = (posKitState.scanTestQuery || '').trim().toLowerCase();
+      if (!q) { posKitState.scanTestResult = { ok: false, msg: 'Escanea o escribe un código de barras o SKU.' }; renderPosKit(document.getElementById('main-content')); return; }
+      const found = PRODUCTS.find(p => (p.barcode && p.barcode.toLowerCase() === q) || (p.sku && p.sku.toLowerCase() === q) || String(p.id).toLowerCase() === q || p.name.toLowerCase().includes(q));
+      if (found) {
+        playScannerBeep();
+        posKitState.scanTestResult = { ok: true, prod: found };
+      } else {
+        playScannerBeep(320, 0.16);
+        posKitState.scanTestResult = { ok: false, msg: `No se encontró ningún producto con el código "${posKitState.scanTestQuery}".` };
+      }
+      posKitState.scanTestQuery = '';
+      renderPosKit(document.getElementById('main-content'));
+      setTimeout(() => document.getElementById('poskit-scan-input')?.focus(), 0);
+    }
+
+    function posKitPrintTestReceipt() {
+      const w = POS_KIT.receiptPrinter === '58mm' ? '58mm' : '80mm';
+      const win = window.open('', '_blank', 'width=420,height=600');
+      if (!win) { alert('Permite ventanas emergentes para imprimir el recibo de prueba.'); return; }
+      win.document.write(`
+        <html><head><title>Prueba Térmica ${w}</title>
+        <style>body{font-family:monospace;width:${w};margin:0 auto;padding:8px;font-size:${w==='58mm'?'10px':'12px'};}.c{text-align:center;}.b{font-weight:bold;}.line{border-top:1px dashed #000;margin:6px 0;}.row{display:flex;justify-content:space-between;}</style>
+        </head><body>
+        <div class="c b">FARMACIA OSMAIRY</div>
+        <div class="c">RNC: 130-45891-2 · Tel: 809-414-8040</div>
+        <div class="c">Prueba de Impresora Térmica (${w})</div>
+        <div class="line"></div>
+        <div class="row"><span>1x Winasorb 500mg</span><span>RD$400.20</span></div>
+        <div class="row"><span>1x Vitamina C + Zinc</span><span>RD$285.00</span></div>
+        <div class="line"></div>
+        <div class="row b"><span>TOTAL RD$</span><span>RD$685.20</span></div>
+        <div class="c" style="margin-top:10px;">*** Papel Térmico ${w} OK ***</div>
+        <script>window.onload=()=>{window.print();}<\/script>
+        </body></html>
+      `);
+      win.document.close();
+      logUserAction('POS / Caja', 'Imprimió recibo de prueba', `Impresora térmica ${w}`);
+    }
+
+    function posKitAddLabel(prodId) {
+      const p = PRODUCTS.find(x => x.id === prodId);
+      if (!p) return;
+      const existing = posKitState.labelQueue.find(x => x.id === prodId);
+      if (existing) existing.copies += 1;
+      else posKitState.labelQueue.push({ id: p.id, sku: p.sku || p.id, barcode: p.barcode || p.sku || p.id, name: p.name, price: p.price, copies: 1 });
+      renderPosKit(document.getElementById('main-content'));
+    }
+
+    function posKitPrintLabels() {
+      if (posKitState.labelQueue.length === 0) return;
+      const isSmall = POS_KIT.labelSize === '40x30mm';
+      const w = isSmall ? '40mm' : '50mm';
+      const h = isSmall ? '30mm' : '25mm';
+      const cards = [];
+      posKitState.labelQueue.forEach(item => {
+        for (let i = 0; i < item.copies; i++) {
+          cards.push(`
+            <div class="lbl">
+              <div class="name">${item.name}</div>
+              <div class="bar">${renderBarcodeSvg(item.barcode)}</div>
+              <div class="foot"><span>${item.barcode}</span><span class="price">RD$${Number(item.price).toFixed(2)}</span></div>
+            </div>
+          `);
+        }
+      });
+      const win = window.open('', '_blank', 'width=520,height=640');
+      if (!win) { alert('Permite ventanas emergentes para imprimir las etiquetas.'); return; }
+      win.document.write(`
+        <html><head><title>Etiquetas Térmicas ${POS_KIT.labelSize}</title>
+        <style>
+          body{font-family:Arial,sans-serif;margin:8px;display:flex;flex-wrap:wrap;gap:6px;}
+          .lbl{width:${w};height:${h};border:1px dashed #cbd5e1;padding:3px 5px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;page-break-inside:avoid;}
+          .name{font-size:8px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+          .bar svg{width:100%;height:26px;}
+          .foot{display:flex;justify-content:space-between;align-items:center;font-size:8px;font-family:monospace;}
+          .price{font-size:10px;font-weight:900;font-family:Arial,sans-serif;}
+          @media print{.lbl{border:none;}}
+        </style>
+        </head><body>${cards.join('')}<script>window.onload=()=>{window.print();}<\/script></body></html>
+      `);
+      win.document.close();
+      logUserAction('POS / Caja', 'Imprimió etiquetas térmicas', `${cards.length} etiqueta(s) (${POS_KIT.labelSize})`);
+    }
+
+    async function posKitConnectSerial() {
+      if (!('serial' in navigator)) {
+        alert('Tu navegador no soporta WebSerial directo. La gaveta abrirá automáticamente cuando la impresora térmica reciba el ticket (puerto RJ11).');
+        return;
+      }
+      try {
+        posKitSerialPort = await navigator.serial.requestPort();
+        await posKitSerialPort.open({ baudRate: 9600 });
+        POS_KIT.cashDrawerPortStatus = 'Conectado por Puerto Serial / USB';
+        savePosKit();
+        renderPosKit(document.getElementById('main-content'));
+      } catch {}
+    }
+
+    function renderPosKit(container) {
+      const lq = (posKitState.labelSearch || '').trim().toLowerCase();
+      const labelMatches = lq ? PRODUCTS.filter(p => p.name.toLowerCase().includes(lq) || (p.sku && p.sku.toLowerCase().includes(lq)) || (p.barcode && p.barcode.toLowerCase().includes(lq))).slice(0, 8) : PRODUCTS.slice(0, 6);
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 p-5 text-white shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 class="text-lg font-extrabold">🖥️ Kit de Punto de Venta (Hardware y Periféricos)</h3>
+                <p class="text-xs text-cyan-200">Configura y prueba tu escáner, terminal POS, impresora térmica de recibos, impresora de etiquetas y gaveta de dinero</p>
+              </div>
+              <button type="button" onclick="switchTab('pos')" class="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow hover:bg-cyan-400">🧾 Ir a Facturación (POS)</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <!-- 1. LECTOR / ESCÁNER DE CÓDIGO DE BARRAS -->
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900">🔫 Lector / Escáner de Código de Barras</h4>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">Listo USB / HID</span>
+              </div>
+              <p class="text-xs text-slate-500">Soporta lectores omnidireccionales de mesa y lectores de mano 1D o 2D (QR).</p>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+                ${[
+                  ['OMNI_2D', 'Omnidireccional Mesa'],
+                  ['HAND_1D', 'De Mano 1D (Barras)'],
+                  ['HAND_2D', 'De Mano 2D (QR/Barras)']
+                ].map(([val, lbl]) => `
+                  <button type="button" onclick="POS_KIT.scannerType='${val}'; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-xl border px-3 py-2 font-bold ${POS_KIT.scannerType===val?'border-blue-600 bg-blue-50 text-blue-800':'border-slate-200 bg-slate-50 text-slate-700'}">${lbl}</button>
+                `).join('')}
+              </div>
+              <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700 pt-1">
+                <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" ${POS_KIT.scannerAutoAdd?'checked':''} onchange="POS_KIT.scannerAutoAdd=this.checked; savePosKit()"> Agregar al carrito al escanear [Enter]</label>
+                <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" ${POS_KIT.scannerBeep?'checked':''} onchange="POS_KIT.scannerBeep=this.checked; savePosKit()"> Sonido Beep de lectura</label>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div class="mb-1.5 text-xs font-bold text-slate-700">Probador en vivo del escáner (apunta un código aquí):</div>
+                <div class="flex gap-2">
+                  <input id="poskit-scan-input" type="text" value="${posKitState.scanTestQuery}" oninput="posKitState.scanTestQuery=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault(); posKitRunScanTest();}" placeholder="Escanea EAN-13 o escribe MED-0001 y Enter..." class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs focus:border-blue-500 focus:outline-none">
+                  <button type="button" onclick="posKitRunScanTest()" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700">Probar</button>
+                </div>
+                ${posKitState.scanTestResult ? (posKitState.scanTestResult.ok ? `
+                  <div class="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-900">
+                    <b>✓ Lectura exitosa:</b> ${posKitState.scanTestResult.prod.name} (${posKitState.scanTestResult.prod.sku}) · <b>${fmt(posKitState.scanTestResult.prod.price)}</b>
+                  </div>
+                ` : `
+                  <div class="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800">${posKitState.scanTestResult.msg}</div>
+                `) : ''}
+              </div>
+            </div>
+
+            <!-- 2. TERMINAL POS & SOFTWARE -->
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900">🖥️ Terminal POS & Software</h4>
+                <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">${PRODUCTS.length} Productos Activos</span>
+              </div>
+              <p class="text-xs text-slate-500">Adapta el modo de operación según uses computadora tradicional o pantalla táctil All-in-One.</p>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                <button type="button" onclick="POS_KIT.terminalMode='PC'; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-xl border p-3 text-left ${POS_KIT.terminalMode==='PC'?'border-blue-600 bg-blue-50 text-blue-900':'border-slate-200 bg-slate-50 text-slate-700'}">
+                  <div class="font-extrabold">⌨️ PC Tradicional</div>
+                  <div class="mt-0.5 text-[11px] opacity-80">Optimizado para teclado, mouse y atajos F2–F12.</div>
+                </button>
+                <button type="button" onclick="POS_KIT.terminalMode='TOUCH'; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-xl border p-3 text-left ${POS_KIT.terminalMode==='TOUCH'?'border-blue-600 bg-blue-50 text-blue-900':'border-slate-200 bg-slate-50 text-slate-700'}">
+                  <div class="font-extrabold">👆 Pantalla Táctil All-in-One</div>
+                  <div class="mt-0.5 text-[11px] opacity-80">Botones amplios y selección directa en pantalla.</div>
+                </button>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
+                <div><b>Software POS:</b> Farmacia Osmairy Multi-Sucursal (FEFO + NCF + Seguro ARS)</div>
+                <div><b>Moneda base:</b> Peso Dominicano (RD$) · <b>Sucursales conectadas:</b> 3 farmacias</div>
+              </div>
+            </div>
+
+            <!-- 3. IMPRESORA TÉRMICA DE RECIBOS -->
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900">🧾 Impresora Térmica de Recibos</h4>
+                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">Sin tinta · Rollo Térmico</span>
+              </div>
+              <p class="text-xs text-slate-500">Elige el ancho del papel térmico para ajustar automáticamente los tickets de venta.</p>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <button type="button" onclick="POS_KIT.receiptPrinter='80mm'; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-xl border p-3 text-left ${POS_KIT.receiptPrinter==='80mm'?'border-blue-600 bg-blue-50 text-blue-900':'border-slate-200 bg-slate-50 text-slate-700'}">
+                  <div class="font-extrabold">80 mm (Estándar)</div>
+                  <div class="text-[11px] opacity-80">Ancho supermercado / farmacia</div>
+                </button>
+                <button type="button" onclick="POS_KIT.receiptPrinter='58mm'; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-xl border p-3 text-left ${POS_KIT.receiptPrinter==='58mm'?'border-blue-600 bg-blue-50 text-blue-900':'border-slate-200 bg-slate-50 text-slate-700'}">
+                  <div class="font-extrabold">58 mm (Compacta)</div>
+                  <div class="text-[11px] opacity-80">Cajas pequeñas / portátil</div>
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input type="checkbox" ${POS_KIT.receiptAutoPrint?'checked':''} onchange="POS_KIT.receiptAutoPrint=this.checked; state.pos.autoPrint=this.checked; savePosKit()"> Auto-imprimir ticket al cobrar
+                </label>
+                <button type="button" onclick="posKitPrintTestReceipt()" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800">🖨️ Imprimir Recibo de Prueba</button>
+              </div>
+            </div>
+
+            <!-- 4. GAVETA / CAJA DE DINERO (CASH DRAWER) -->
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900">💵 Gaveta / Caja de Dinero (Cash Drawer)</h4>
+                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">RJ11 → Impresora</span>
+              </div>
+              <p class="text-xs text-slate-500">Conectada a la impresora de recibos para abrirse automáticamente al cerrar una venta en efectivo.</p>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div><b>Estado:</b> ${POS_KIT.cashDrawerPortStatus}</div>
+              </div>
+              <label class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <input type="checkbox" ${POS_KIT.cashDrawerAutoOpen?'checked':''} onchange="POS_KIT.cashDrawerAutoOpen=this.checked; savePosKit()"> Abrir gaveta automáticamente al cerrar venta en efectivo
+              </label>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" onclick="triggerCashDrawer('Apertura manual de prueba')" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">🔓 Abrir Gaveta Ahora</button>
+                <button type="button" onclick="posKitConnectSerial()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">🔌 Conectar Puerto USB/Serial</button>
+              </div>
+              ${posKitState.drawerNotice ? `<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs font-bold text-emerald-800">${posKitState.drawerNotice}</div>` : ''}
+            </div>
+          </div>
+
+          <!-- 5. IMPRESORA TÉRMICA DE ETIQUETAS ADHESIVAS -->
+          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-slate-900">🏷️ Impresora Térmica de Etiquetas Adhesivas</h4>
+                <p class="text-xs text-slate-500">Genera etiquetas adhesivas con código de barras y precio en RD$ para cualquier producto del catálogo</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select onchange="POS_KIT.labelSize=this.value; savePosKit(); renderPosKit(document.getElementById('main-content'))" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold">
+                  <option value="50x25mm" ${POS_KIT.labelSize==='50x25mm'?'selected':''}>Etiqueta 50 × 25 mm</option>
+                  <option value="40x30mm" ${POS_KIT.labelSize==='40x30mm'?'selected':''}>Etiqueta 40 × 30 mm</option>
+                </select>
+                <button type="button" ${posKitState.labelQueue.length===0?'disabled':''} onclick="posKitPrintLabels()" class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:bg-slate-300">🖨️ Imprimir Etiquetas (${posKitState.labelQueue.reduce((s,x)=>s+x.copies,0)})</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div>
+                <input id="poskit-lbl-search" type="text" value="${posKitState.labelSearch}" oninput="posKitState.labelSearch=this.value; renderPosKit(document.getElementById('main-content')); setTimeout(()=>{const el=document.getElementById('poskit-lbl-search'); if(el){el.focus(); el.setSelectionRange(el.value.length,el.value.length);}},0);" placeholder="Buscar producto por nombre, SKU o código de barras..." class="mb-2 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none">
+                <div class="max-h-56 overflow-y-auto divide-y rounded-xl border border-slate-200">
+                  ${labelMatches.map(p => `
+                    <div class="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50">
+                      <div>
+                        <div class="font-bold text-slate-900">${p.name}</div>
+                        <div class="font-mono text-[11px] text-slate-500">${p.sku || p.id} · ${p.barcode} · <b class="text-blue-700">${fmt(p.price)}</b></div>
+                      </div>
+                      <button type="button" onclick="posKitAddLabel('${p.id}')" class="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-bold text-emerald-700 hover:bg-emerald-100">+ Cola</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div class="mb-2 flex items-center justify-between text-xs font-extrabold uppercase text-slate-600">
+                  <span>Cola de Etiquetas (${posKitState.labelQueue.length})</span>
+                  ${posKitState.labelQueue.length > 0 ? `<button type="button" onclick="posKitState.labelQueue=[]; renderPosKit(document.getElementById('main-content'))" class="text-rose-600 hover:underline">Limpiar</button>` : ''}
+                </div>
+                ${posKitState.labelQueue.length === 0 ? `
+                  <p class="py-10 text-center text-xs text-slate-400">Agrega productos desde la izquierda para previsualizar e imprimir sus etiquetas adhesivas.</p>
+                ` : `
+                  <div class="space-y-2 max-h-52 overflow-y-auto">
+                    ${posKitState.labelQueue.map((item, idx) => `
+                      <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-xs">
+                        <div class="min-w-0 flex-1">
+                          <div class="truncate font-bold text-slate-900">${item.name}</div>
+                          <div class="mt-1">${renderBarcodeSvg(item.barcode)}</div>
+                          <div class="flex items-center justify-between font-mono text-[10px] text-slate-600">
+                            <span>${item.barcode}</span>
+                            <span class="font-sans text-xs font-extrabold text-blue-800">${fmt(item.price)}</span>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <input type="number" min="1" max="500" value="${item.copies}" onchange="posKitState.labelQueue[${idx}].copies=Math.max(1,Number(this.value)||1); renderPosKit(document.getElementById('main-content'))" class="w-14 rounded border border-slate-300 px-1.5 py-1 text-center font-bold">
+                          <button type="button" onclick="posKitState.labelQueue.splice(${idx},1); renderPosKit(document.getElementById('main-content'))" class="font-bold text-rose-600 px-1">✕</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     function renderProviders(container) {
