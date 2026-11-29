@@ -2314,7 +2314,7 @@
         <div class="line"></div>
         <div class="row b"><span>TOTAL RD$</span><span>RD$685.20</span></div>
         <div class="c" style="margin-top:10px;">*** Papel Térmico ${w} OK ***</div>
-        </body></html>
+        ${'</bo' + 'dy></html>'}
       `);
       win.document.close();
       setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 250);
@@ -2360,7 +2360,7 @@
           .price{font-size:10px;font-weight:900;font-family:Arial,sans-serif;}
           @media print{.lbl{border:none;}}
         </style>
-        </head><body>${cards.join('')}</body></html>
+        </head><body>${cards.join('')}${'</bo' + 'dy></html>'}
       `);
       win.document.close();
       setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 250);
