@@ -914,6 +914,43 @@
       renderPOS(document.getElementById('main-content'));
     }
 
+    function posUpdateReceived(rawVal) {
+      const cleaned = String(rawVal || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+      const parts = cleaned.split('.');
+      const normalized = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : cleaned;
+      state.pos.received = normalized;
+      const inp = document.getElementById('pos-received-input');
+      if (inp && inp.value !== normalized) inp.value = normalized;
+
+      const totals = getPosTotals();
+      const parsed = parseFloat(normalized);
+      const hasVal = normalized.trim() !== '' && !isNaN(parsed);
+      const recVal = hasVal ? parsed : totals.total;
+      const diff = +(recVal - totals.total).toFixed(2);
+      const box = document.getElementById('pos-change-due');
+      if (box) {
+        if (diff < 0) {
+          box.className = 'flex items-center justify-between rounded-xl px-3 py-2 text-lg font-black bg-amber-50 text-amber-800 border border-amber-200';
+          box.innerHTML = `<span>Falta por pagar:</span><span>${fmtPos(Math.abs(diff))}</span>`;
+        } else {
+          box.className = 'flex items-center justify-between rounded-xl px-3 py-2 text-lg font-black bg-emerald-50 text-emerald-700 border border-emerald-200';
+          box.innerHTML = `<span>Devuelta:</span><span>${fmtPos(diff)}</span>`;
+        }
+      }
+    }
+
+    function posSetReceivedQuick(val) {
+      state.pos.received = String(val);
+      const inp = document.getElementById('pos-received-input');
+      if (inp) {
+        inp.value = String(val);
+        posUpdateReceived(val);
+        inp.focus();
+      } else {
+        renderPOS(document.getElementById('main-content'));
+      }
+    }
+
     function renderPOS(container) {
       const user = getActiveUser();
       const activeBranchId = user.branchId === 'ALL' ? (state.globalBranch === 'ALL' ? 'SUC-01' : state.globalBranch) : user.branchId;
@@ -927,8 +964,12 @@
       const previewNcf = state.pos.autoNumber ? `${state.pos.ncfType}${String(branchSalesCount + 105).padStart(8, '0')}` : 'No Asignado';
 
       const totals = getPosTotals();
-      const recVal = state.pos.received !== '' ? Number(state.pos.received) : totals.total;
-      const changeDue = Math.max(0, +(recVal - totals.total).toFixed(2));
+      const parsedRec = parseFloat(String(state.pos.received || '').replace(',', '.'));
+      const hasRecInput = String(state.pos.received || '').trim() !== '' && !isNaN(parsedRec);
+      const recVal = hasRecInput ? parsedRec : totals.total;
+      const diffDue = +(recVal - totals.total).toFixed(2);
+      const changeDue = Math.max(0, diffDue);
+      const missingDue = diffDue < 0 ? Math.abs(diffDue) : 0;
 
       const now = new Date();
       const liveDate = now.toLocaleDateString('es-DO');
@@ -1201,36 +1242,44 @@
               <!-- SECCIÓN INFERIOR -->
               <div class="grid grid-cols-1 gap-3 xl:grid-cols-12">
                 <!-- INFERIOR IZQUIERDA -->
-                <div class="flex flex-col gap-2 xl:col-span-6">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <div class="w-24 rounded border border-slate-300 bg-white py-1 text-center text-sm font-extrabold text-blue-800">${totals.totalUnits}</div>
-                    <div class="flex flex-wrap gap-1">
+                <div class="flex flex-col gap-3 xl:col-span-6">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="w-24 rounded-xl border-2 border-slate-300 bg-white py-2 text-center text-base font-black text-blue-800">${totals.totalUnits}</div>
+                    <div class="flex flex-wrap gap-2">
                       ${[['EFECTIVO','Efectivo'],['TARJETA','Tarjeta'],['TRANSFERENCIA','Transf.'],['SEGURO_MEDICO','Seguro']].map(([m,lbl])=>`
                         <button type="button" onclick="state.paymentMethod='${m}'; renderPOS(document.getElementById('main-content'))"
-                          class="rounded border px-2 py-1 text-[11px] font-bold ${state.paymentMethod===m?'border-blue-600 bg-blue-600 text-white':'border-slate-300 bg-white text-slate-700'}">${lbl}</button>
+                          class="rounded-xl border-2 px-4 py-2 text-sm font-extrabold shadow-xs transition ${state.paymentMethod===m?'border-blue-600 bg-blue-600 text-white':'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}">${lbl}</button>
                       `).join('')}
                     </div>
                   </div>
 
                   ${state.paymentMethod==='EFECTIVO' ? `
-                    <div class="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs">
-                      <div class="flex items-center gap-1.5">
-                        <span class="font-bold text-slate-700">Recibido:</span>
-                        <input type="number" step="0.01" value="${state.pos.received}" oninput="state.pos.received=this.value; renderPOS(document.getElementById('main-content'))" placeholder="${totals.total.toFixed(2)}" class="w-24 rounded border border-slate-300 px-2 py-0.5 text-right font-bold">
-                        ${[20,50,100,500].map(v=>`<button type="button" onclick="state.pos.received='${v}'; renderPOS(document.getElementById('main-content'))" class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold">$${v}</button>`).join('')}
+                    <div class="flex flex-col gap-3 rounded-xl border-2 border-blue-200 bg-white p-4 shadow-xs">
+                      <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="text-base font-extrabold text-slate-800">Recibido:</span>
+                        <input id="pos-received-input" type="text" inputmode="decimal" value="${state.pos.received}"
+                          oninput="posUpdateReceived(this.value)"
+                          placeholder="${totals.total.toFixed(2)}"
+                          class="w-36 rounded-xl border-2 border-blue-400 bg-blue-100 px-3 py-2 text-right text-lg font-black text-blue-950 placeholder:text-blue-400 focus:border-blue-600 focus:bg-blue-50 focus:outline-none">
+                        <div class="flex flex-wrap gap-1.5">
+                          ${[50,100,200,500,1000,2000].map(v=>`<button type="button" onclick="posSetReceivedQuick('${v}')" class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-sm font-extrabold text-blue-800 hover:bg-blue-100">$${v}</button>`).join('')}
+                        </div>
                       </div>
-                      <span class="font-extrabold text-emerald-700">Devuelta: ${fmtPos(changeDue)}</span>
+                      <div id="pos-change-due" class="flex items-center justify-between rounded-xl px-3 py-2 text-lg font-black ${missingDue > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+                        <span>${missingDue > 0 ? 'Falta por pagar:' : 'Devuelta:'}</span>
+                        <span>${fmtPos(missingDue > 0 ? missingDue : changeDue)}</span>
+                      </div>
                     </div>
                   ` : ''}
 
-                  <fieldset class="rounded-lg border border-slate-300 bg-white px-3 pb-2 pt-1">
-                    <legend class="px-1.5 text-xs font-bold text-slate-800">Nota</legend>
-                    <input type="text" value="${state.pos.note}" oninput="state.pos.note=this.value" placeholder="Observaciones, póliza ARS o dirección..." class="w-full rounded border border-slate-200 px-2 py-1 text-xs">
+                  <fieldset class="rounded-xl border-2 border-slate-300 bg-white px-3.5 pb-3 pt-1.5">
+                    <legend class="px-2 text-sm font-extrabold text-slate-800">Nota</legend>
+                    <input type="text" value="${state.pos.note}" oninput="state.pos.note=this.value" placeholder="Observaciones, póliza ARS o dirección..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
                   </fieldset>
 
-                  <fieldset class="rounded-lg border border-slate-300 bg-white px-3 pb-2 pt-1">
-                    <legend class="px-1.5 text-xs font-bold text-slate-800">Información del Facturador</legend>
-                    <select onchange="state.pos.cashier=this.value; renderPOS(document.getElementById('main-content'))" class="w-full bg-transparent text-sm font-extrabold uppercase text-blue-900 focus:outline-none">
+                  <fieldset class="rounded-xl border-2 border-slate-300 bg-white px-3.5 pb-3 pt-1.5">
+                    <legend class="px-2 text-sm font-extrabold text-slate-800">Información del Facturador</legend>
+                    <select onchange="state.pos.cashier=this.value; renderPOS(document.getElementById('main-content'))" class="w-full bg-transparent py-1 text-base font-black uppercase text-blue-900 focus:outline-none">
                       ${branchEmps.map(e=>`<option value="${e.name.toUpperCase()}" ${state.pos.cashier===e.name.toUpperCase()?'selected':''}>${e.name.toUpperCase()}</option>`).join('')}
                       <option value="${user.name.toUpperCase()}" ${state.pos.cashier===user.name.toUpperCase()?'selected':''}>${user.name.toUpperCase()}</option>
                     </select>
@@ -1238,11 +1287,11 @@
                 </div>
 
                 <!-- INFERIOR DERECHA -->
-                <div class="flex items-stretch gap-2 xl:col-span-6">
-                  <div class="flex flex-col justify-end gap-1.5 pb-1">
+                <div class="flex items-stretch gap-2.5 xl:col-span-6">
+                  <div class="flex flex-col justify-end gap-2 pb-1">
                     ${Object.keys(POS_RATES).map(c=>`
                       <button type="button" onclick="state.pos.currency='${c}'; renderPOS(document.getElementById('main-content'))"
-                        class="rounded border px-2.5 py-1.5 text-xs font-bold shadow-sm ${state.pos.currency===c?'border-blue-600 bg-blue-600 text-white':'border-slate-300 bg-white text-slate-700'}">${POS_RATES[c].label}</button>
+                        class="rounded-xl border-2 px-4 py-2.5 text-sm font-extrabold shadow-sm ${state.pos.currency===c?'border-blue-600 bg-blue-600 text-white':'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}">${POS_RATES[c].label}</button>
                     `).join('')}
                   </div>
 
