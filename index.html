@@ -8,9 +8,11 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="catalog-data.js"></script>
   <style>
-    html { font-size: 16px; }
-    @media (min-width: 768px) { html { font-size: 17.5px; } }
-    @media (min-width: 1024px) { html { font-size: 18.5px; } }
+    html { font-size: 14.5px; }
+    @media (min-width: 640px) { html { font-size: 15.5px; } }
+    @media (min-width: 768px) { html { font-size: 17px; } }
+    @media (min-width: 1024px) { html { font-size: 18px; } }
+    body { overflow-x: hidden; }
     @media print { .no-print { display: none !important; } }
     .fade-in { animation: fadeIn 0.25s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
@@ -25,48 +27,49 @@
 </head>
 <body class="bg-gradient-to-br from-slate-50 via-blue-50/30 to-emerald-50/30 text-slate-800 antialiased">
   <!-- VENTANA DE LOGIN -->
-  <div id="login-screen" class="hidden min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6">
-    <div class="w-full max-w-4xl grid grid-cols-1 gap-6 rounded-3xl bg-white/10 p-6 backdrop-blur-xl ring-1 ring-white/20 md:grid-cols-12 md:p-8 shadow-2xl">
-      <!-- LADO IZQUIERDO: FORMULARIO -->
-      <div class="flex flex-col justify-center space-y-5 text-white md:col-span-5">
-        <div class="space-y-3">
-          <img src="farmacia-osmairy.jpg" alt="Farmacia Osmairy" class="w-full h-36 object-cover rounded-2xl border-2 border-cyan-400 shadow-lg bg-white">
+  <div id="login-screen" class="hidden min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5">
+    <div class="w-full max-w-md rounded-3xl bg-white/10 p-6 backdrop-blur-xl ring-1 ring-white/20 md:p-8 shadow-2xl">
+      <div class="flex flex-col space-y-5 text-white">
+        <div class="space-y-3 text-center">
+          <img src="farmacia-osmairy.jpg" alt="Farmacia Osmairy" class="w-full h-40 object-cover rounded-2xl border-2 border-cyan-400 shadow-lg bg-white">
           <div>
             <h1 class="text-2xl font-black tracking-tight">Farmacia Osmairy</h1>
             <p class="text-xs font-medium text-cyan-300">Red de 3 Farmacias · Propietario: Osvaldo</p>
           </div>
         </div>
-        <p class="text-sm text-slate-300">Inicia sesión con tu usuario o selecciona un acceso rápido para probar los permisos de cada rol.</p>
+        <p class="text-center text-sm text-slate-300">Selecciona tu usuario de la lista e ingresa tu contraseña para acceder.</p>
 
-        <form onsubmit="handleLoginForm(event)" class="space-y-3">
+        <form onsubmit="handleLoginForm(event)" autocomplete="off" class="space-y-4">
           <div>
-            <label class="mb-1 block text-xs font-bold text-cyan-200">Usuario o Correo</label>
-            <input id="login-user-input" type="text" required placeholder="Ej. admin@farmaerp.com" class="w-full rounded-xl border border-white/20 bg-slate-900/70 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none">
+            <label for="login-user-select" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-cyan-200">Seleccionar Usuario</label>
+            <select id="login-user-select" required onchange="const p=document.getElementById('login-pass-input'); if(p){p.value=''; p.focus();} const err=document.getElementById('login-error-msg'); if(err) err.classList.add('hidden');" class="w-full rounded-xl border border-white/25 bg-slate-900/90 px-3.5 py-3 text-sm font-semibold text-white focus:border-cyan-400 focus:outline-none">
+            </select>
           </div>
           <div>
-            <label class="mb-1 block text-xs font-bold text-cyan-200">Contraseña (demo: 1234)</label>
-            <input id="login-pass-input" type="password" value="1234" required class="w-full rounded-xl border border-white/20 bg-slate-900/70 px-3.5 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            <label for="login-pass-input" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-cyan-200">Contraseña</label>
+            <input id="login-pass-input" type="password" value="" required autocomplete="new-password" placeholder="Ingresa tu contraseña" class="w-full rounded-xl border border-white/25 bg-slate-900/80 px-3.5 py-3 text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none">
           </div>
-          <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 py-2.5 text-sm font-black text-slate-950 shadow-lg hover:opacity-95">
+          <div id="login-error-msg" class="hidden rounded-xl border border-rose-400/40 bg-rose-500/20 px-3.5 py-2.5 text-xs font-bold text-rose-200"></div>
+          <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 py-3 text-sm font-black text-slate-950 shadow-lg transition hover:opacity-95">
             Iniciar Sesión
           </button>
         </form>
-      </div>
-
-      <!-- LADO DERECHO: ACCESO RÁPIDO POR USUARIO Y ROL -->
-      <div class="rounded-2xl bg-white p-5 text-slate-800 shadow-lg md:col-span-7">
-        <h2 class="mb-1 text-base font-extrabold text-slate-900">Accesos Rápidos por Rol</h2>
-        <p class="mb-4 text-xs text-slate-500">Haz clic en cualquier usuario para entrar directamente con sus permisos:</p>
-        <div id="login-quick-users" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
       </div>
     </div>
   </div>
 
   <!-- APLICACIÓN PRINCIPAL -->
-  <div id="app-shell" class="flex min-h-screen">
-    <!-- SIDEBAR COLORIDO -->
-    <aside class="no-print hidden w-72 flex-col bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 p-5 text-white shadow-xl md:flex">
-      <div class="mb-6 space-y-2.5 px-1">
+  <div id="app-shell" class="relative flex min-h-screen w-full overflow-x-hidden">
+    <!-- FONDO OSCURO PARA MENÚ HAMBURGUESA MÓVIL -->
+    <div id="mobile-sidebar-backdrop" onclick="closeMobileMenu()" class="no-print fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-xs transition-opacity lg:hidden"></div>
+
+    <!-- SIDEBAR RESPONSIVE (DRAWER EN TELÉFONO/TABLET, FIJO EN PC) -->
+    <aside id="app-sidebar" class="no-print fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] -translate-x-full flex-col overflow-y-auto bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 p-5 text-white shadow-2xl transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-72 lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:shadow-xl">
+      <div class="mb-5 space-y-2.5 px-1">
+        <div class="flex items-center justify-between lg:hidden">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">Menú Principal</span>
+          <button type="button" onclick="closeMobileMenu()" aria-label="Cerrar menú" class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-base font-bold text-white hover:bg-white/20">✕</button>
+        </div>
         <img src="farmacia-osmairy.jpg" alt="Farmacia Osmairy" class="w-full h-24 object-cover rounded-2xl border-2 border-cyan-400/70 shadow-lg bg-white">
         <div>
           <h1 class="text-lg font-extrabold tracking-tight text-white">Farmacia Osmairy</h1>
@@ -77,7 +80,7 @@
       <nav id="sidebar-nav" class="flex-1 space-y-1.5"></nav>
 
       <!-- SELECTOR DE USUARIO ACTIVO + DESCONECTAR -->
-      <div class="mt-auto space-y-3">
+      <div class="mt-6 space-y-3 pt-2">
         <div class="rounded-2xl border border-white/10 bg-white/10 p-3.5 backdrop-blur-sm">
           <div class="mb-2 flex items-center justify-between">
             <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Usuario Activo</span>
@@ -93,52 +96,169 @@
     </aside>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <div class="flex flex-1 flex-col">
-      <header class="no-print flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-white/80 px-6 py-4 backdrop-blur-md">
-        <div class="flex items-center gap-3">
-          <img src="farmacia-osmairy.jpg" alt="Farmacia Osmairy" class="h-11 w-24 rounded-xl object-cover border border-slate-300 shadow-sm shrink-0 bg-white">
-          <div>
-            <h2 id="page-title" class="text-xl font-extrabold text-slate-900">Dashboard Ejecutivo</h2>
-            <p class="text-xs text-slate-500">
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur-md sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
+        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <!-- BOTÓN MENÚ HAMBURGUESA (ESQUINA SUPERIOR IZQUIERDA EN MÓVIL/TABLET) -->
+          <button id="mobile-menu-btn" type="button" onclick="toggleMobileMenu()" aria-label="Abrir menú de navegación"
+            class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-md transition hover:bg-indigo-700 active:scale-95 lg:hidden">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span id="mobile-menu-alert-badge" class="hidden absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow"></span>
+          </button>
+
+          <img src="farmacia-osmairy.jpg" alt="Farmacia Osmairy" class="hidden h-11 w-24 rounded-xl object-cover border border-slate-300 shadow-sm shrink-0 bg-white sm:block">
+          <div class="min-w-0">
+            <h2 id="page-title" class="truncate text-base font-extrabold text-slate-900 sm:text-xl">Dashboard Ejecutivo</h2>
+            <p class="truncate text-[11px] text-slate-500 sm:text-xs">
               Sesión: <span id="header-user-name" class="font-bold text-indigo-600"></span> ·
               Rol: <span id="header-role-name" class="font-semibold text-emerald-600"></span>
             </p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button onclick="goHome()" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100">
-            🏠 Regresar al Inicio
+        <div class="flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:gap-2">
+          <button id="btn-sync-now" type="button" onclick="syncFromServer(false, true)" title="Sincronizar datos en vivo con las 3 sucursales" class="hidden inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 sm:px-3 sm:py-2">
+            🔄 <span class="hidden sm:inline">Sincronizar</span>
           </button>
 
-          <div class="flex items-center gap-2 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-cyan-50 px-3.5 py-2 shadow-sm">
-            <span class="text-xs font-bold uppercase tracking-wide text-indigo-700">Sucursal:</span>
-            <select id="global-branch-selector" class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60">
+          <button onclick="goHome()" class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 sm:px-3.5 sm:py-2">
+            🏠 <span class="hidden sm:inline">Inicio</span>
+          </button>
+
+          <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-cyan-50 px-2.5 py-1.5 shadow-sm sm:flex-initial sm:px-3.5 sm:py-2">
+            <span class="hidden text-xs font-bold uppercase tracking-wide text-indigo-700 sm:inline">Sucursal:</span>
+            <select id="global-branch-selector" class="w-full min-w-0 bg-transparent text-xs font-bold text-slate-800 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:text-sm">
               <option value="ALL">Vista Consolidada (3 Farmacias)</option>
               <option value="SUC-01">Farmacia Osmairy (Principal)</option>
-              <option value="SUC-02">Farmacia Norte</option>
-              <option value="SUC-03">Farmacia Sur</option>
+              <option value="SUC-02">Farmacia El Brisal</option>
+              <option value="SUC-03">Farmacia José Osvaldo</option>
             </select>
           </div>
 
-          <button onclick="logout()" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-600 hover:text-white">
-            🚪 Desconectarse
+          <button onclick="logout()" class="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-600 hover:text-white sm:px-3.5 sm:py-2">
+            🚪 <span class="hidden sm:inline">Salir</span>
           </button>
         </div>
       </header>
 
-      <main id="main-content" class="fade-in flex-1 p-6"></main>
+      <main id="main-content" class="fade-in min-w-0 flex-1 p-3 sm:p-5 lg:p-6"></main>
     </div>
   </div>
 
   <script>
     // ==========================================
+    // 0. CAPA DE SINCRONIZACIÓN MYSQL (HOSTINGER PHP API)
+    // ==========================================
+    const API_STATE = {
+      online: false,
+      checking: true,
+      lastSync: null,
+      inFlight: false
+    };
+
+    function getTodayStr() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
+    function updateDbStatusUI() {
+      const btn = document.getElementById('btn-sync-now');
+      if (!btn) return;
+      if (API_STATE.online) btn.classList.remove('hidden');
+      else btn.classList.add('hidden');
+    }
+
+    async function apiPost(endpoint, payload) {
+      if (!API_STATE.online) return null;
+      try {
+        const res = await fetch('api/' + endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload || {})
+        });
+        const data = await res.json();
+        if (!res.ok || !data || data.success === false) {
+          console.warn('[API ' + endpoint + ']', data && data.error ? data.error : res.statusText);
+        }
+        return data;
+      } catch (err) {
+        console.warn('[API ' + endpoint + ']', err);
+        return null;
+      }
+    }
+
+    async function syncFromServer(isInitial = false, showFeedback = false) {
+      if (API_STATE.inFlight) return false;
+      API_STATE.inFlight = true;
+      try {
+        const activeU = state.isAuthenticated ? getActiveUser() : null;
+        const query = !state.isAuthenticated
+          ? 'scope=public'
+          : ('branchId=' + encodeURIComponent(activeU ? activeU.branchId : 'ALL'));
+        const res = await fetch('api/bootstrap.php?' + query + '&_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        if (!text.trim().startsWith('{')) throw new Error('Non-JSON response');
+        const data = JSON.parse(text);
+        if (!data.success) throw new Error(data.error || 'Bootstrap failed');
+
+        if (Array.isArray(data.branches) && data.branches.length > 0) BRANCHES = data.branches;
+        if (Array.isArray(data.roles) && data.roles.length > 0) ROLES = data.roles;
+        if (Array.isArray(data.users) && data.users.length > 0) USERS = data.users;
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          PRODUCTS.length = 0;
+          data.products.forEach(p => PRODUCTS.push(p));
+        }
+        if (Array.isArray(data.lots)) LOTS = data.lots;
+        if (Array.isArray(data.clients) && data.clients.length > 0) CLIENTS = data.clients;
+        if (Array.isArray(data.sales)) SALES = data.sales;
+        if (Array.isArray(data.transfers)) TRANSFERS = data.transfers;
+        if (Array.isArray(data.providers)) PROVIDERS = data.providers;
+        if (Array.isArray(data.employees) && data.employees.length > 0) EMPLOYEES = data.employees;
+        if (Array.isArray(data.payrolls)) PAYROLLS = data.payrolls;
+        if (Array.isArray(data.quotations)) QUOTATIONS = data.quotations;
+        if (Array.isArray(data.heldInvoices)) HELD_INVOICES = data.heldInvoices;
+        if (Array.isArray(data.history)) USER_HISTORY = data.history;
+        if (data.posKit && typeof data.posKit === 'object') {
+          POS_KIT = { ...POS_KIT, ...data.posKit };
+        }
+
+        API_STATE.online = true;
+        API_STATE.checking = false;
+        API_STATE.lastSync = new Date();
+        updateDbStatusUI();
+
+        if (isInitial || showFeedback) {
+          renderApp();
+        } else if (state.isAuthenticated && !state.prodModal && !state.provModal && !state.pos.modal && !state.switchUserModal && state.cart.length === 0) {
+          const activeTag = document.activeElement ? document.activeElement.tagName : '';
+          if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
+            renderApp();
+          }
+        }
+        return true;
+      } catch (e) {
+        API_STATE.checking = false;
+        if (isInitial) {
+          API_STATE.online = false;
+          updateDbStatusUI();
+        }
+        return false;
+      } finally {
+        API_STATE.inFlight = false;
+      }
+    }
+
+    // ==========================================
     // 1. DATOS INICIALES, ROLES Y USUARIOS
     // ==========================================
-    const BRANCHES = [
+    let BRANCHES = [
       { id: 'SUC-01', name: 'Farmacia Osmairy', rnc: '130-45891-2', color: '#3b82f6' },
-      { id: 'SUC-02', name: 'Farmacia Norte', rnc: '130-45891-3', color: '#10b981' },
-      { id: 'SUC-03', name: 'Farmacia Sur', rnc: '130-45891-4', color: '#f59e0b' },
+      { id: 'SUC-02', name: 'Farmacia El Brisal', rnc: '130-45891-3', color: '#10b981' },
+      { id: 'SUC-03', name: 'Farmacia José Osvaldo', rnc: '130-45891-4', color: '#f59e0b' },
     ];
 
     const ALL_PERMISSIONS = [
@@ -207,7 +327,7 @@
       return [];
     })();
 
-    function logUserAction(category, action, detail, branchIdOverride) {
+    function logUserAction(category, action, detail, branchIdOverride, skipApi = false) {
       const now = new Date();
       const user = getActiveUser();
       const role = getActiveRole();
@@ -218,7 +338,7 @@
       const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
       const timeStr = now.toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-      USER_HISTORY.unshift({
+      const entry = {
         id: 'HIS-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
         timestamp: now.toISOString(),
         date: dateStr,
@@ -231,9 +351,14 @@
         category,
         action,
         detail
-      });
+      };
+      USER_HISTORY.unshift(entry);
       if (USER_HISTORY.length > 1000) USER_HISTORY.length = 1000;
       try { localStorage.setItem('farma_user_history_v1', JSON.stringify(USER_HISTORY)); } catch {}
+      if (!skipApi) {
+        apiPost('historial.php', { action: 'add', entry });
+      }
+      return entry;
     }
 
     let PROVIDERS = (() => {
@@ -290,6 +415,7 @@
 
     function savePosKit() {
       try { localStorage.setItem('farma_pos_kit_v1', JSON.stringify(POS_KIT)); } catch {}
+      apiPost('pos_extras.php', { action: 'save_pos_kit', posKit: POS_KIT });
     }
 
     let posKitSerialPort = null;
@@ -357,7 +483,7 @@
       { id: 'FAC-03-00060', date: '2026-10-22', branchId: 'SUC-03', total: 2040, cogs: 1180, lines: [{ name: 'Zithromax 500mg', qty: 80 }] },
     ];
 
-    const EMPLOYEES = [
+    let EMPLOYEES = [
       { id: 1, branchId: 'SUC-01', name: 'Laura Méndez', pos: 'Encargada', salary: 1400 },
       { id: 2, branchId: 'SUC-01', name: 'María Gómez', pos: 'Facturación', salary: 850 },
       { id: 3, branchId: 'SUC-02', name: 'Roberto Díaz', pos: 'Encargado', salary: 1350 },
@@ -396,11 +522,11 @@
       globalBranch: 'ALL',
       tab: 'dashboard',
       dateMode: 'MONTH',
-      day: '2026-11-15',
-      rangeStart: '2026-11-13',
-      rangeEnd: '2026-11-15',
-      month: '2026-11',
-      year: '2026',
+      day: getTodayStr(),
+      rangeStart: getTodayStr().slice(0, 8) + '01',
+      rangeEnd: getTodayStr(),
+      month: getTodayStr().slice(0, 7),
+      year: getTodayStr().slice(0, 4),
       searchQuery: '',
       posSearch: '',
       cart: [],
@@ -455,7 +581,8 @@
       provQuery: '',
       expandedProvId: null,
       provModal: null,
-      provProdFilter: ''
+      provProdFilter: '',
+      switchUserModal: null
     };
 
     const fmt = (n) => 'RD$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -554,6 +681,16 @@
       const currentNav = navItems.find(n => n.id === state.tab);
       document.getElementById('page-title').textContent = currentNav ? currentNav.label : 'Sin permisos';
 
+      const mobBadge = document.getElementById('mobile-menu-alert-badge');
+      if (mobBadge) {
+        if (totalAlerts > 0) {
+          mobBadge.textContent = totalAlerts > 99 ? '99+' : String(totalAlerts);
+          mobBadge.classList.remove('hidden');
+        } else {
+          mobBadge.classList.add('hidden');
+        }
+      }
+
       const branchSel = document.getElementById('global-branch-selector');
       if (user.branchId === 'ALL') {
         branchSel.disabled = false;
@@ -565,8 +702,37 @@
       }
     }
 
+    function openMobileMenu() {
+      const aside = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-sidebar-backdrop');
+      if (aside) aside.classList.remove('-translate-x-full');
+      if (backdrop) backdrop.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobileMenu() {
+      const aside = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-sidebar-backdrop');
+      if (aside) aside.classList.add('-translate-x-full');
+      if (backdrop) backdrop.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function toggleMobileMenu() {
+      const aside = document.getElementById('app-sidebar');
+      if (!aside) return;
+      if (aside.classList.contains('-translate-x-full')) openMobileMenu();
+      else closeMobileMenu();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMobileMenu();
+    });
+
     function switchTab(t) {
       state.tab = t;
+      closeMobileMenu();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       renderApp();
     }
 
@@ -725,7 +891,9 @@
     }
 
     function quickTransfer(from, to, productId, productName) {
-      TRANSFERS.unshift({ id: 'TR-' + (TRANSFERS.length + 1), from, to, productId, productName, qty: 10, status: 'SOLICITADO' });
+      const tr = { id: 'TR-' + Date.now().toString().slice(-5), from, to, productId, productName, qty: 10, status: 'SOLICITADO' };
+      TRANSFERS.unshift(tr);
+      apiPost('traslados.php', { action: 'create', transfer: tr });
       alert(`Traslado solicitado: 10 uds de ${productName} (${from} → ${to}).`);
     }
 
@@ -818,15 +986,20 @@
         return;
       }
       const c = CLIENTS.find(x => x.id === state.pos.clientId) || CLIENTS[0];
-      HELD_INVOICES.unshift({
+      const u = getActiveUser();
+      const activeBranch = u.branchId === 'ALL' ? (state.globalBranch === 'ALL' ? 'SUC-01' : state.globalBranch) : u.branchId;
+      const heldItem = {
         id: 'ESP-' + Date.now(),
         savedAt: new Date().toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' }),
+        branchId: activeBranch,
         clientId: c.id,
         clientName: c.name,
         posState: JSON.parse(JSON.stringify(state.pos)),
         cart: JSON.parse(JSON.stringify(state.cart)),
         paymentMethod: state.paymentMethod
-      });
+      };
+      HELD_INVOICES.unshift(heldItem);
+      apiPost('pos_extras.php', { action: 'hold_invoice', held: heldItem });
       posResetInvoice();
       state.pos.msg = 'Factura puesta en espera correctamente.';
       renderPOS(document.getElementById('main-content'));
@@ -837,6 +1010,7 @@
       if (idx === -1) return;
       const h = HELD_INVOICES[idx];
       HELD_INVOICES.splice(idx, 1);
+      apiPost('pos_extras.php', { action: 'remove_held', id });
       state.pos = { ...h.posState, modal: null, msg: `Factura de ${h.clientName} recuperada.`, err: null };
       state.cart = h.cart;
       state.paymentMethod = h.paymentMethod;
@@ -886,7 +1060,9 @@
       }
       s.status = 'ANULADA';
       s.voidReason = state.pos.voidReason || 'Anulación en POS';
-      logUserAction('Facturación', 'Anuló factura', `Factura ${s.id} (NCF: ${s.ncf || 'N/A'}) · Motivo: ${s.voidReason}`, s.branchId);
+      const histEntry = logUserAction('Facturación', 'Anuló factura', `Factura ${s.id} (NCF: ${s.ncf || 'N/A'}) · Motivo: ${s.voidReason}`, s.branchId, true);
+      saveCatalogToStorage();
+      apiPost('ventas.php', { action: 'void', saleId: s.id, reason: s.voidReason, actorBranchId: getActiveUser().branchId, history: histEntry });
       state.pos.voidTargetId = null;
       state.pos.voidReason = '';
       state.pos.msg = `Factura ${s.id} anulada y stock restaurado.`;
@@ -898,7 +1074,7 @@
       const name = document.getElementById('nc-name').value.trim().toUpperCase();
       if (!name) return;
       const newId = CLIENTS.reduce((m, c) => Math.max(m, c.id), 0) + 1;
-      CLIENTS.push({
+      const newClient = {
         id: newId,
         code: String(newId),
         name,
@@ -907,6 +1083,14 @@
         address: document.getElementById('nc-addr').value.trim(),
         disc: Number(document.getElementById('nc-disc').value) || 0,
         ars: document.getElementById('nc-ars').value.trim()
+      };
+      CLIENTS.push(newClient);
+      apiPost('clientes.php', { client: newClient }).then((res) => {
+        if (res && res.success && res.id) {
+          newClient.id = res.id;
+          newClient.code = String(res.id);
+          if (state.pos.clientId === newId) state.pos.clientId = res.id;
+        }
       });
       state.pos.modal = null;
       posSelectClient(newId);
@@ -983,7 +1167,8 @@
       const selLots = selProd ? LOTS.filter(l => l.branchId === activeBranchId && l.productId === selProd.id && l.qty > 0).sort((a,b)=>a.expiry.localeCompare(b.expiry)) : [];
       const selLocalStock = selLots.reduce((s,l)=>s+l.qty, 0);
 
-      const pendingDeliveries = SALES.filter(s => s.isDelivery && s.status !== 'ANULADA' && s.deliveryStatus !== 'ENTREGADO').length;
+      const branchHeldCount = HELD_INVOICES.filter(h => !h.branchId || h.branchId === activeBranchId).length;
+      const pendingDeliveries = SALES.filter(s => s.branchId === activeBranchId && s.isDelivery && s.status !== 'ANULADA' && s.deliveryStatus !== 'ENTREGADO').length;
 
       container.innerHTML = `
         <div class="flex flex-col rounded-xl border border-slate-300 bg-slate-100 shadow-sm">
@@ -1341,9 +1526,9 @@
               <button onclick="posHoldCurrent()" data-tip="Guarda temporalmente esta factura en espera para atender a otro cliente [Tecla F4]." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">✋ Poner En Espera</button>
               <button onclick="state.pos.modal='HELD'; renderPOS(document.getElementById('main-content'))" data-tip="Recupera una factura que dejaste en espera [Tecla F5]." class="flex items-center justify-between rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">
                 <span>🔎 Traer de Espera</span>
-                ${HELD_INVOICES.length>0?`<span class="rounded-full bg-amber-500 px-2 text-xs text-white">${HELD_INVOICES.length}</span>`:''}
+                ${branchHeldCount>0?`<span class="rounded-full bg-amber-500 px-2 text-xs text-white">${branchHeldCount}</span>`:''}
               </button>
-              <button onclick="state.pos.modal='LOOKUP'; renderPOS(document.getElementById('main-content'))" data-tip="Consulta precios y existencias en las 3 farmacias (Central, Norte y Sur) [Tecla F3]." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">💊 Consultar Producto</button>
+              <button onclick="state.pos.modal='LOOKUP'; renderPOS(document.getElementById('main-content'))" data-tip="Consulta precios y existencias en las 3 farmacias (Osmairy, El Brisal y José Osvaldo) [Tecla F3]." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">💊 Consultar Producto</button>
               <button onclick="state.pos.modal='HISTORY'; renderPOS(document.getElementById('main-content'))" data-tip="Muestra el historial completo de ventas y permite reimprimir tickets." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">📊 Histórico</button>
               <button onclick="state.pos.modal='DELIVERY'; renderPOS(document.getElementById('main-content'))" data-tip="Gestiona los pedidos y entregas a domicilio." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">🚚 Q/P Domicilio</button>
               <button onclick="state.pos.invoiceType='SEGURO'; state.paymentMethod='SEGURO_MEDICO'; if(state.pos.coveragePct===0)state.pos.coveragePct=80; renderPOS(document.getElementById('main-content'))" data-tip="Activa modo Seguro Médico ARS y aplica 80% de cobertura automática." class="rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50">🛡️ Q/P Seguro</button>
@@ -1416,10 +1601,11 @@
       }
 
       if (m === 'HISTORY') {
+        const branchSales = SALES.filter(s => s.branchId === activeBranchId);
         return `
           <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
             <div class="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
-              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">📄 Histórico de Facturas, Reimpresión y Anulación</h3>${closeBtn}</div>
+              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">📄 Histórico de Facturas — ${branch ? branch.name : activeBranchId} (${branchSales.length})</h3>${closeBtn}</div>
               ${state.pos.voidTargetId ? `
                 <div class="mx-6 mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs">
                   <p class="font-bold text-rose-900">¿Anular factura ${state.pos.voidTargetId}? Se restaurará el stock FEFO.</p>
@@ -1430,17 +1616,17 @@
                   </div>
                 </div>
               ` : ''}
-              <div class="flex-1 overflow-y-auto p-6">
-                <table class="w-full text-left text-xs">
+              <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <table class="w-full min-w-[540px] text-left text-xs">
                   <thead class="border-b text-slate-500"><tr><th class="pb-2">Factura</th><th class="pb-2">NCF</th><th class="pb-2">Fecha</th><th class="pb-2">Cliente</th><th class="pb-2 text-right">Total</th><th class="pb-2 text-center">Estado</th><th class="pb-2 text-right">Acciones</th></tr></thead>
                   <tbody class="divide-y">
-                    ${SALES.map(s=>`
+                    ${branchSales.length===0?'<tr><td colspan="7" class="py-6 text-center text-slate-400">No hay facturas registradas en esta sucursal.</td></tr>':branchSales.map(s=>`
                       <tr class="${s.status==='ANULADA'?'opacity-60 bg-rose-50/40':''}">
                         <td class="py-2 font-mono font-bold">${s.id}</td>
                         <td class="py-2 font-mono">${s.ncf||'—'}</td>
                         <td class="py-2">${s.date}</td>
                         <td class="py-2">${s.clientName||'VENTAS AL CONTADO'}</td>
-                        <td class="py-2 text-right font-bold">$${s.total.toFixed(2)}</td>
+                        <td class="py-2 text-right font-bold">${fmt(s.total)}</td>
                         <td class="py-2 text-center"><span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${s.status==='ANULADA'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${s.status||'CONFIRMADA'}</span></td>
                         <td class="py-2 text-right">
                           ${s.status!=='ANULADA'?`<button onclick="state.pos.voidTargetId='${s.id}'; renderPOS(document.getElementById('main-content'))" class="rounded bg-rose-50 px-2 py-1 text-rose-700 font-bold hover:bg-rose-100">Anular</button>`:''}
@@ -1455,12 +1641,13 @@
       }
 
       if (m === 'HELD') {
+        const branchHeld = HELD_INVOICES.filter(h => !h.branchId || h.branchId === activeBranchId);
         return `
           <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
             <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">✋ Facturas en Espera</h3>${closeBtn}</div>
+              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">✋ Facturas en Espera — ${branch ? branch.name : activeBranchId}</h3>${closeBtn}</div>
               <div class="p-6 space-y-2 max-h-[60vh] overflow-y-auto">
-                ${HELD_INVOICES.length===0?'<p class="py-6 text-center text-sm text-slate-400">No hay facturas en espera.</p>':HELD_INVOICES.map(h=>`
+                ${branchHeld.length===0?'<p class="py-6 text-center text-sm text-slate-400">No hay facturas en espera en esta sucursal.</p>':branchHeld.map(h=>`
                   <div class="flex items-center justify-between rounded-xl border p-3 text-xs">
                     <div><p class="font-bold">${h.clientName}</p><p class="text-slate-500">Guardada ${h.savedAt} · ${h.cart.length} línea(s)</p></div>
                     <button onclick="posResumeHeld('${h.id}')" class="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white">Recuperar</button>
@@ -1489,16 +1676,16 @@
       }
 
       if (m === 'DELIVERY') {
-        const dels = SALES.filter(s => s.isDelivery && s.status !== 'ANULADA');
+        const dels = SALES.filter(s => s.branchId === activeBranchId && s.isDelivery && s.status !== 'ANULADA');
         return `
           <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
             <div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl">
-              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">🚚 Domicilios / Delivery Pendientes</h3>${closeBtn}</div>
+              <div class="flex items-center justify-between border-b px-6 py-4"><h3 class="font-bold text-slate-900">🚚 Domicilios — ${branch ? branch.name : activeBranchId}</h3>${closeBtn}</div>
               <div class="p-6 space-y-2 max-h-[60vh] overflow-y-auto">
-                ${dels.length===0?'<p class="py-6 text-center text-sm text-slate-400">No hay pedidos a domicilio.</p>':dels.map(d=>`
+                ${dels.length===0?'<p class="py-6 text-center text-sm text-slate-400">No hay pedidos a domicilio en esta sucursal.</p>':dels.map(d=>`
                   <div class="flex items-center justify-between rounded-xl border p-3 text-xs">
-                    <div><p class="font-bold">${d.id} — ${d.clientName}</p><p class="text-slate-500">${d.deliveryAddress||'Sin dirección'} · $${d.total.toFixed(2)}</p></div>
-                    <select onchange="SALES.find(x=>x.id==='${d.id}').deliveryStatus=this.value; renderPOS(document.getElementById('main-content'))" class="rounded border px-2 py-1 font-bold">
+                    <div><p class="font-bold">${d.id} — ${d.clientName}</p><p class="text-slate-500">${d.deliveryAddress||'Sin dirección'} · ${fmt(d.total)}</p></div>
+                    <select onchange="SALES.find(x=>x.id==='${d.id}').deliveryStatus=this.value; apiPost('ventas.php',{action:'delivery_status',saleId:'${d.id}',deliveryStatus:this.value}); renderPOS(document.getElementById('main-content'))" class="rounded border px-2 py-1 font-bold">
                       <option value="PENDIENTE" ${d.deliveryStatus==='PENDIENTE'?'selected':''}>PENDIENTE</option>
                       <option value="EN_RUTA" ${d.deliveryStatus==='EN_RUTA'?'selected':''}>EN RUTA</option>
                       <option value="ENTREGADO" ${d.deliveryStatus==='ENTREGADO'?'selected':''}>ENTREGADO</option>
@@ -1653,12 +1840,20 @@
       const ncf = state.pos.ncfType + String(branchCount + 105).padStart(8, '0');
       const client = CLIENTS.find(c => c.id === state.pos.clientId) || CLIENTS[0];
 
-      SALES.unshift({
+      const saleRecord = {
         id,
         ncf,
-        date: '2026-11-16',
+        date: getTodayStr(),
         branchId,
+        clientId: client.id,
         clientName: client.name,
+        cashierName: state.pos.cashier || getActiveUser().name,
+        paymentMethod: state.paymentMethod,
+        invoiceType: state.pos.invoiceType,
+        subtotal: totals.subtotal,
+        discountTotal: totals.totalDisc,
+        taxTotal: totals.tax,
+        coverageAmount: totals.covAmt,
         total: totals.total,
         cogs: +cogs.toFixed(2),
         lines: saleLines,
@@ -1666,10 +1861,14 @@
         status: 'CONFIRMADA',
         isDelivery: state.pos.invoiceType === 'DOMICILIO',
         deliveryStatus: state.pos.invoiceType === 'DOMICILIO' ? 'PENDIENTE' : undefined,
-        deliveryAddress: state.pos.address
-      });
+        deliveryAddress: state.pos.address,
+        note: state.pos.note || ''
+      };
+      SALES.unshift(saleRecord);
+      saveCatalogToStorage();
 
-      logUserAction('Facturación', 'Emitió factura', `Factura ${id} (NCF: ${ncf}) · Cliente: ${client.name} · Total: ${fmt(totals.total)}`, branchId);
+      const histEntry = logUserAction('Facturación', 'Emitió factura', `Factura ${id} (NCF: ${ncf}) · Cliente: ${client.name} · Total: ${fmt(totals.total)}`, branchId, true);
+      apiPost('ventas.php', { action: 'create', sale: saleRecord, lotDeductions, history: histEntry });
       if (POS_KIT.cashDrawerAutoOpen && state.paymentMethod === 'EFECTIVO') {
         triggerCashDrawer(`Factura ${id} en efectivo`);
       }
@@ -1861,12 +2060,16 @@
       const t = TRANSFERS.find(x => x.id === id);
       if (!t) return;
       const srcLot = LOTS.find(l => l.branchId === t.from && l.productId === t.productId && l.qty >= t.qty);
+      let newLot = null;
       if (srcLot) {
         srcLot.qty -= t.qty;
-        LOTS.push({ id: Date.now(), branchId: t.to, productId: t.productId, lot: srcLot.lot + '-TR', expiry: srcLot.expiry, qty: t.qty, cost: srcLot.cost, aisle: 'Recepción' });
+        newLot = { id: 'L-TR-' + Date.now(), branchId: t.to, productId: t.productId, lot: srcLot.lot + '-TR', expiry: srcLot.expiry, qty: t.qty, cost: srcLot.cost ?? null, aisle: 'Recepción' };
+        LOTS.push(newLot);
+        saveCatalogToStorage();
       }
       t.status = 'COMPLETADO';
-      logUserAction('Inventario', 'Aprobó traslado', `${t.productName} (${t.qty} uds) · ${t.from} → ${t.to}`, t.to);
+      const histEntry = logUserAction('Inventario', 'Aprobó traslado', `${t.productName} (${t.qty} uds) · ${t.from} → ${t.to}`, t.to, true);
+      apiPost('traslados.php', { action: 'approve', id: t.id, srcLotId: srcLot ? srcLot.id : null, newLot, history: histEntry });
       renderApp();
     }
 
@@ -1878,9 +2081,10 @@
       const fPay = PAYROLLS.filter(p => state.globalBranch === 'ALL' || p.branchId === state.globalBranch);
       container.innerHTML = `
         <div class="space-y-6">
-          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+          <div class="rounded-2xl bg-white p-4 sm:p-5 shadow-sm ring-1 ring-slate-200/80">
             <h3 class="mb-3 font-bold text-slate-900">👥 Empleados por Sucursal</h3>
-            <table class="w-full text-left text-sm">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[460px] text-left text-sm">
               <thead class="border-b bg-slate-50 text-xs uppercase text-slate-500">
                 <tr><th class="px-4 py-2">Nombre</th><th class="px-4 py-2">Sucursal</th><th class="px-4 py-2">Cargo</th><th class="px-4 py-2">Salario Base</th></tr>
               </thead>
@@ -1888,10 +2092,12 @@
                 ${fEmp.map(e => `<tr><td class="px-4 py-2 font-semibold">${e.name}</td><td class="px-4 py-2">${e.branchId}</td><td class="px-4 py-2">${e.pos}</td><td class="px-4 py-2">${fmt(e.salary)}</td></tr>`).join('')}
               </tbody>
             </table>
+            </div>
           </div>
-          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+          <div class="rounded-2xl bg-white p-4 sm:p-5 shadow-sm ring-1 ring-slate-200/80">
             <h3 class="mb-3 font-bold text-slate-900">💵 Pagos de Nómina</h3>
-            <table class="w-full text-left text-sm">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[480px] text-left text-sm">
               <thead class="border-b bg-slate-50 text-xs uppercase text-slate-500">
                 <tr><th class="px-4 py-2">Empleado</th><th class="px-4 py-2">Período</th><th class="px-4 py-2">Neto</th><th class="px-4 py-2">Estado</th></tr>
               </thead>
@@ -1902,15 +2108,25 @@
                     <td class="px-4 py-2">${p.period}</td>
                     <td class="px-4 py-2 font-bold">${fmt(p.net)}</td>
                     <td class="px-4 py-2">
-                      ${p.status === 'PAGADA' ? '<span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">Pagada</span>' : `<button onclick="PAYROLLS.find(x=>x.id==='${p.id}').status='PAGADA'; renderApp()" class="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white">Marcar Pagada</button>`}
+                      ${p.status === 'PAGADA' ? '<span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">Pagada</span>' : `<button onclick="markPayrollPaid('${p.id}')" class="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white">Marcar Pagada</button>`}
                     </td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       `;
+    }
+
+    function markPayrollPaid(id) {
+      const p = PAYROLLS.find(x => x.id === id);
+      if (!p) return;
+      p.status = 'PAGADA';
+      const histEntry = logUserAction('Nómina', 'Pagó nómina', `${p.name} · ${p.period} · ${fmt(p.net)}`, p.branchId, true);
+      apiPost('nomina.php', { action: 'mark_paid', id: p.id, history: histEntry });
+      renderApp();
     }
 
     // ==========================================
@@ -2005,6 +2221,7 @@
               </div>
               <form onsubmit="addUserForm(event)" class="flex flex-wrap items-center gap-2">
                 <input id="new-user-name" type="text" required placeholder="Nombre completo" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
+                <input id="new-user-pass" type="password" placeholder="Contraseña (def: 1234)" autocomplete="new-password" class="w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
                 <select id="new-user-role" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
                   ${ROLES.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}
                 </select>
@@ -2035,7 +2252,7 @@
                         <td class="px-4 py-3"><span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${r.color}">${r.name}</span></td>
                         <td class="px-4 py-3 text-slate-600">${u.branchId === 'ALL' ? 'Todas (Consolidado)' : u.branchId}</td>
                         <td class="px-4 py-3 flex gap-2">
-                          <button onclick="state.activeUserId=${u.id}; renderApp()" class="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100">Probar Sesión</button>
+                          <button onclick="requestUserSwitch(${u.id})" class="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100">🔐 Cambiar Sesión</button>
                           ${u.id !== 1 ? `<button onclick="deleteUser(${u.id})" class="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100">Eliminar</button>` : ''}
                         </td>
                       </tr>
@@ -2059,23 +2276,27 @@
         return;
       }
 
+      let savedRole = null;
       if (state.editingRoleId) {
         const role = ROLES.find(r => r.id === state.editingRoleId);
         if (role) {
           role.name = name;
           role.color = color;
           role.permissions = role.protected ? Array.from(new Set([...perms, 'roles'])) : perms;
+          savedRole = role;
         }
         state.editingRoleId = null;
       } else {
-        ROLES.push({
+        savedRole = {
           id: 'ROL-' + Date.now(),
           name,
           color,
           protected: false,
           permissions: perms
-        });
+        };
+        ROLES.push(savedRole);
       }
+      if (savedRole) apiPost('roles_usuarios.php', { action: 'save_role', role: savedRole });
       renderApp();
     }
 
@@ -2086,22 +2307,29 @@
         return;
       }
       ROLES = ROLES.filter(r => r.id !== roleId);
+      apiPost('roles_usuarios.php', { action: 'delete_role', roleId });
       renderApp();
     }
 
     function addUserForm(e) {
       e.preventDefault();
       const name = document.getElementById('new-user-name').value.trim();
+      const password = (document.getElementById('new-user-pass')?.value || '').trim() || '1234';
       const roleId = document.getElementById('new-user-role').value;
       const branchId = document.getElementById('new-user-branch').value;
       if (!name) return;
-      USERS.push({ id: Date.now(), name, email: '', roleId, branchId });
+      const newUser = { id: Date.now(), name, email: '', roleId, branchId };
+      USERS.push(newUser);
+      apiPost('roles_usuarios.php', { action: 'add_user', user: { ...newUser, password } }).then((res) => {
+        if (res && res.success && res.id) newUser.id = res.id;
+      });
       renderApp();
     }
 
     function deleteUser(userId) {
       if (state.activeUserId === userId) state.activeUserId = 1;
       USERS = USERS.filter(u => u.id !== userId);
+      apiPost('roles_usuarios.php', { action: 'delete_user', userId });
       renderApp();
     }
 
@@ -2109,20 +2337,18 @@
     // 8. CONTROLADOR PRINCIPAL Y LOGIN
     // ==========================================
     function renderLoginScreen() {
-      const quickWrap = document.getElementById('login-quick-users');
-      quickWrap.innerHTML = USERS.map(u => {
-        const r = ROLES.find(x => x.id === u.roleId) || { name: 'Sin rol', color: 'bg-slate-200' };
+      const sel = document.getElementById('login-user-select');
+      if (!sel) return;
+      const prevVal = sel.value;
+      sel.innerHTML = '<option value="">-- Selecciona un usuario --</option>' + USERS.map(u => {
+        const r = ROLES.find(x => x.id === u.roleId) || { name: 'Sin rol' };
         const b = BRANCHES.find(x => x.id === u.branchId);
-        return `
-          <button onclick="loginAsUser(${u.id})" class="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left transition hover:border-indigo-500 hover:bg-indigo-50/50">
-            <div>
-              <div class="font-bold text-slate-900 text-sm">${u.name}</div>
-              <div class="text-xs text-slate-500">${u.email || 'Usuario local'} · ${u.branchId === 'ALL' ? 'Todas las sucursales' : (b ? b.name : u.branchId)}</div>
-            </div>
-            <span class="rounded-full px-2.5 py-1 text-xs font-bold ${r.color}">${r.name}</span>
-          </button>
-        `;
+        const branchLabel = u.branchId === 'ALL' ? 'Todas las sucursales' : (b ? b.name : u.branchId);
+        return `<option value="${u.id}">${u.name} · ${r.name} (${branchLabel})</option>`;
       }).join('');
+      if (prevVal && USERS.some(u => String(u.id) === String(prevVal))) {
+        sel.value = prevVal;
+      }
     }
 
     function loginAsUser(userId) {
@@ -2132,25 +2358,184 @@
       state.globalBranch = u.branchId;
       state.tab = r.permissions[0] || 'pos';
       state.isAuthenticated = true;
+      const passEl = document.getElementById('login-pass-input');
+      if (passEl) passEl.value = '';
+      const errEl = document.getElementById('login-error-msg');
+      if (errEl) errEl.classList.add('hidden');
       logUserAction('Sesión', 'Inicio de sesión', `Ingresó al sistema como ${u.name} (${r.name})`, u.branchId);
       renderApp();
+      if (API_STATE.online) syncFromServer(false, true);
     }
 
-    function handleLoginForm(e) {
+    async function verifyUserPassword(userId, password) {
+      if (!userId) return { ok: false, error: 'Por favor selecciona un usuario.' };
+      if (!password || !String(password).trim()) return { ok: false, error: 'Debes ingresar tu contraseña.' };
+
+      if (API_STATE.checking) {
+        await syncFromServer(true);
+      }
+
+      if (API_STATE.online) {
+        const res = await apiPost('auth.php', { action: 'login', userId, password });
+        if (res && res.success && res.user) {
+          return { ok: true, user: res.user };
+        }
+        return { ok: false, error: (res && res.error) ? res.error : 'Contraseña incorrecta. Intenta nuevamente.' };
+      }
+
+      const found = USERS.find(u => u.id === userId);
+      if (!found) return { ok: false, error: 'Usuario no encontrado.' };
+      if (password !== '1234') return { ok: false, error: 'Contraseña incorrecta. Intenta nuevamente.' };
+      return { ok: true, user: found };
+    }
+
+    async function handleLoginForm(e) {
       e.preventDefault();
-      const q = document.getElementById('login-user-input').value.trim().toLowerCase();
-      const found = USERS.find(u => u.email.toLowerCase() === q || u.name.toLowerCase().includes(q));
-      if (!found) {
-        alert('Usuario no encontrado. Usa uno de los accesos rápidos de la derecha o verifica el correo.');
+      const sel = document.getElementById('login-user-select');
+      const passEl = document.getElementById('login-pass-input');
+      const errEl = document.getElementById('login-error-msg');
+      const userId = Number(sel ? sel.value : 0);
+      const pass = passEl ? passEl.value : '';
+
+      const showErr = (msg) => {
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        } else {
+          alert(msg);
+        }
+      };
+
+      const check = await verifyUserPassword(userId, pass);
+      if (!check.ok) {
+        showErr(check.error);
+        if (passEl) { passEl.value = ''; passEl.focus(); }
         return;
       }
-      loginAsUser(found.id);
+      loginAsUser(check.user.id);
+    }
+
+    function requestUserSwitch(targetUserId) {
+      closeMobileMenu();
+      const uid = Number(targetUserId);
+      if (!uid || uid === state.activeUserId) return;
+      const target = USERS.find(u => u.id === uid);
+      if (!target) return;
+      // Mantener visualmente al usuario actual hasta confirmar contraseña
+      const sel = document.getElementById('active-user-selector');
+      if (sel) sel.value = String(state.activeUserId);
+      state.switchUserModal = { targetUserId: uid, error: '' };
+      renderSwitchUserModal();
+      setTimeout(() => document.getElementById('switch-user-pass-input')?.focus(), 40);
+    }
+
+    function closeSwitchUserModal() {
+      state.switchUserModal = null;
+      const sel = document.getElementById('active-user-selector');
+      if (sel) sel.value = String(state.activeUserId);
+      renderSwitchUserModal();
+    }
+
+    async function confirmUserSwitch(e) {
+      e.preventDefault();
+      if (!state.switchUserModal) return;
+      const targetId = state.switchUserModal.targetUserId;
+      const passEl = document.getElementById('switch-user-pass-input');
+      const pass = passEl ? passEl.value : '';
+      const check = await verifyUserPassword(targetId, pass);
+      if (!check.ok) {
+        state.switchUserModal.error = check.error;
+        renderSwitchUserModal();
+        setTimeout(() => {
+          const inp = document.getElementById('switch-user-pass-input');
+          if (inp) { inp.value = ''; inp.focus(); }
+        }, 30);
+        return;
+      }
+      const prevUser = getActiveUser();
+      state.switchUserModal = null;
+      renderSwitchUserModal();
+      state.activeUserId = check.user.id;
+      const newUser = getActiveUser();
+      const newRole = getActiveRole();
+      state.globalBranch = newUser.branchId;
+      if (!newRole.permissions.includes(state.tab)) {
+        state.tab = newRole.permissions[0] || 'pos';
+      }
+      logUserAction('Sesión', 'Cambio de usuario', `Cambió sesión de ${prevUser.name} a ${newUser.name} (${newRole.name})`, newUser.branchId);
+      renderApp();
+      if (API_STATE.online) syncFromServer(false, true);
+    }
+
+    function renderSwitchUserModal() {
+      let root = document.getElementById('switch-user-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'switch-user-modal-root';
+        document.body.appendChild(root);
+      }
+      const m = state.switchUserModal;
+      if (!m) { root.innerHTML = ''; return; }
+      const target = USERS.find(u => u.id === m.targetUserId);
+      if (!target) { root.innerHTML = ''; return; }
+      const r = ROLES.find(x => x.id === target.roleId) || { name: 'Sin rol', color: 'bg-slate-200 text-slate-800' };
+      const b = BRANCHES.find(x => x.id === target.branchId);
+      const branchLabel = target.branchId === 'ALL' ? 'Todas las sucursales' : (b ? b.name : target.branchId);
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
+          <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
+            <div class="mb-4 flex items-center justify-between border-b pb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-lg">🔐</span>
+                <div>
+                  <h3 class="text-base font-black text-slate-900">Verificación de Contraseña</h3>
+                  <p class="text-xs text-slate-500">Cambio de usuario activo</p>
+                </div>
+              </div>
+              <button type="button" onclick="closeSwitchUserModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+
+            <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm font-extrabold text-slate-900">${target.name}</div>
+                  <div class="text-xs text-slate-500">${branchLabel}</div>
+                </div>
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${r.color}">${r.name}</span>
+              </div>
+            </div>
+
+            <form onsubmit="confirmUserSwitch(event)" autocomplete="off" class="space-y-4">
+              <div>
+                <label for="switch-user-pass-input" class="mb-1.5 block text-xs font-bold text-slate-700">Contraseña de ${target.name}</label>
+                <input id="switch-user-pass-input" type="password" value="" required autocomplete="new-password" placeholder="Ingresa la contraseña para cambiar" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none">
+              </div>
+              ${m.error ? `<div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">${m.error}</div>` : ''}
+              <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeSwitchUserModal()" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+                <button type="submit" class="rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-2 text-xs font-bold text-white shadow hover:opacity-95">Ingresar como Usuario</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
     }
 
     function logout() {
+      closeMobileMenu();
       logUserAction('Sesión', 'Cierre de sesión', `Cerró sesión (${getActiveUser().name})`);
       destroyCharts();
       state.isAuthenticated = false;
+      state.cart = [];
+      state.pos.modal = null;
+      if (API_STATE.online) {
+        SALES = [];
+        PAYROLLS = [];
+        HELD_INVOICES = [];
+        USER_HISTORY = [];
+      }
+      const passEl = document.getElementById('login-pass-input');
+      if (passEl) passEl.value = '';
       renderApp();
     }
 
@@ -2328,6 +2713,7 @@
       else if (state.tab === 'alerts') renderAlertsView(content);
       renderProductModal();
       renderProviderModal();
+      renderSwitchUserModal();
     }
 
     function posKitRunScanTest() {
@@ -2686,8 +3072,8 @@
                           ${prods.length === 0 ? `
                             <p class="text-xs text-slate-400">Este proveedor aún no tiene productos asignados. Haz clic en "Editar" para asignarle productos.</p>
                           ` : `
-                            <div class="max-h-72 overflow-y-auto rounded-xl border border-slate-200">
-                              <table class="w-full text-left text-xs">
+                            <div class="max-h-72 overflow-auto rounded-xl border border-slate-200">
+                              <table class="w-full min-w-[520px] text-left text-xs">
                                 <thead class="sticky top-0 border-b bg-slate-50 uppercase text-slate-500">
                                   <tr>
                                     <th class="px-3 py-2">Código</th>
@@ -2788,8 +3174,9 @@
       const q1 = Math.max(0, parseInt(document.getElementById('np-s1')?.value, 10) || 0);
       const q2 = Math.max(0, parseInt(document.getElementById('np-s2')?.value, 10) || 0);
       const q3 = Math.max(0, parseInt(document.getElementById('np-s3')?.value, 10) || 0);
+      const createdLots = [];
       [['SUC-01', q1], ['SUC-02', q2], ['SUC-03', q3]].forEach(([bid, qty], idx) => {
-        LOTS.push({
+        const lotObj = {
           id: 'L-' + Date.now() + '-' + idx,
           productId: prodId,
           branchId: bid,
@@ -2797,13 +3184,16 @@
           expiry: '2028-12-31',
           qty,
           aisle: 'Pasillo-1'
-        });
+        };
+        LOTS.push(lotObj);
+        createdLots.push(lotObj);
       });
       saveCatalogToStorage();
       m.productIds.unshift(prodId);
       state.provNewProdOpen = false;
       state.provProdFilter = '';
-      logUserAction('Inventario', 'Agregó producto desde proveedor', `${newProd.name} (${newProd.sku}) · Compra: ${fmt(cost)} / Venta: ${fmt(newProd.price)}`);
+      const histEntry = logUserAction('Inventario', 'Agregó producto desde proveedor', `${newProd.name} (${newProd.sku}) · Compra: ${fmt(cost)} / Venta: ${fmt(newProd.price)}`, null, true);
+      apiPost('productos.php', { action: 'save', product: newProd, lots: createdLots, history: histEntry });
       renderProviderModal();
     }
 
@@ -2842,8 +3232,9 @@
         if (idx >= 0) PROVIDERS[idx] = provData;
       }
 
-      logUserAction('Proveedores', m.mode === 'ADD' ? 'Agregó proveedor' : 'Editó proveedor', `${provData.name} (RNC: ${provData.rnc || 'N/A'}) · ${provData.productIds.length} producto(s)`);
+      const histEntry = logUserAction('Proveedores', m.mode === 'ADD' ? 'Agregó proveedor' : 'Editó proveedor', `${provData.name} (RNC: ${provData.rnc || 'N/A'}) · ${provData.productIds.length} producto(s)`, null, true);
       saveProvidersToStorage();
+      apiPost('proveedores.php', { action: 'save', provider: provData, history: histEntry });
       state.provModal = null;
       renderApp();
     }
@@ -2854,8 +3245,9 @@
       if (!confirm(`¿Seguro que desea eliminar al proveedor "${pr.name}"?`)) return;
       PROVIDERS = PROVIDERS.filter(x => x.id !== provId);
       if (state.expandedProvId === provId) state.expandedProvId = null;
-      logUserAction('Proveedores', 'Eliminó proveedor', `${pr.name} (${pr.id})`);
+      const histEntry = logUserAction('Proveedores', 'Eliminó proveedor', `${pr.name} (${pr.id})`, null, true);
       saveProvidersToStorage();
+      apiPost('proveedores.php', { action: 'delete', id: provId, history: histEntry });
       renderApp();
     }
 
@@ -2940,9 +3332,9 @@
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
                       <input id="np-cost" type="number" step="0.01" min="0" placeholder="Compra RD$" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
                       <input id="np-price" type="number" step="0.01" min="0" placeholder="Venta RD$ *" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold">
-                      <input id="np-s1" type="number" min="0" value="15" title="Stock Osmairy" placeholder="Osmairy" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
-                      <input id="np-s2" type="number" min="0" value="10" title="Stock Norte" placeholder="Norte" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
-                      <input id="np-s3" type="number" min="0" value="10" title="Stock Sur" placeholder="Sur" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                      <input id="np-s1" type="number" min="0" value="15" title="Stock Farmacia Osmairy" placeholder="Osmairy" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                      <input id="np-s2" type="number" min="0" value="10" title="Stock Farmacia El Brisal" placeholder="El Brisal" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                      <input id="np-s3" type="number" min="0" value="10" title="Stock Farmacia José Osvaldo" placeholder="José Osvaldo" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
                     </div>
                     <div class="flex justify-end">
                       <button type="button" onclick="addNewProductToProvider()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">✓ Crear y agregar a la lista</button>
@@ -2989,6 +3381,7 @@
       const hd = state.hisDate || '';
 
       const filtered = USER_HISTORY.filter(h => {
+        if (state.globalBranch !== 'ALL' && h.branchId !== state.globalBranch) return false;
         if (hu !== 'ALL' && String(h.userId) !== String(hu)) return false;
         if (hc !== 'ALL' && h.category !== hc) return false;
         if (hd && h.date !== hd) return false;
@@ -3028,7 +3421,7 @@
                   <option value="Nómina" ${hc==='Nómina'?'selected':''}>Nómina</option>
                 </select>
                 <input type="date" value="${hd}" onchange="state.hisDate=this.value; renderUserHistory(document.getElementById('main-content'))" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                ${USER_HISTORY.length > 0 ? `<button type="button" onclick="if(confirm('¿Limpiar todo el historial de movimientos?')){USER_HISTORY=[]; localStorage.removeItem('farma_user_history_v1'); renderUserHistory(document.getElementById('main-content'));}" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">🗑️ Limpiar</button>` : ''}
+                ${USER_HISTORY.length > 0 ? `<button type="button" onclick="if(confirm('¿Limpiar todo el historial de movimientos?')){USER_HISTORY=[]; localStorage.removeItem('farma_user_history_v1'); apiPost('historial.php',{action:'clear'}); renderUserHistory(document.getElementById('main-content'));}" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">🗑️ Limpiar</button>` : ''}
               </div>
             </div>
 
@@ -3156,10 +3549,11 @@
       const lotCode = f.lot.value.trim() || 'LT-001';
       const expiry = f.expiry.value || '2028-12-31';
 
+      const syncedLots = [];
       if (m.mode === 'ADD') {
         PRODUCTS.unshift(prodData);
         BRANCHES.forEach((b, idx) => {
-          LOTS.push({
+          const lotObj = {
             id: 'L-' + Date.now() + '-' + idx,
             productId: prodData.id,
             branchId: b.id,
@@ -3167,7 +3561,9 @@
             expiry,
             qty: branchQtys[b.id],
             aisle: 'Pasillo-1'
-          });
+          };
+          LOTS.push(lotObj);
+          syncedLots.push(lotObj);
         });
       } else {
         const idx = PRODUCTS.findIndex(x => x.id === m.id);
@@ -3178,9 +3574,13 @@
             branchLots[0].qty = branchQtys[b.id];
             branchLots[0].lot = bIdx === 0 ? lotCode : branchLots[0].lot;
             branchLots[0].expiry = expiry;
-            for (let i = 1; i < branchLots.length; i++) branchLots[i].qty = 0;
+            syncedLots.push(branchLots[0]);
+            for (let i = 1; i < branchLots.length; i++) {
+              branchLots[i].qty = 0;
+              syncedLots.push(branchLots[i]);
+            }
           } else {
-            LOTS.push({
+            const lotObj = {
               id: 'L-' + Date.now() + '-' + bIdx,
               productId: m.id,
               branchId: b.id,
@@ -3188,13 +3588,16 @@
               expiry,
               qty: branchQtys[b.id],
               aisle: 'Pasillo-1'
-            });
+            };
+            LOTS.push(lotObj);
+            syncedLots.push(lotObj);
           }
         });
       }
 
-      logUserAction('Inventario', m.mode === 'ADD' ? 'Agregó producto' : 'Editó producto', `${prodData.name} (${prodData.sku}) · Compra: ${fmt(prodData.cost)} / Venta: ${fmt(prodData.price)} · Stock: Osmairy=${branchQtys['SUC-01']}, Norte=${branchQtys['SUC-02']}, Sur=${branchQtys['SUC-03']}`);
+      const histEntry = logUserAction('Inventario', m.mode === 'ADD' ? 'Agregó producto' : 'Editó producto', `${prodData.name} (${prodData.sku}) · Compra: ${fmt(prodData.cost)} / Venta: ${fmt(prodData.price)} · Stock: Osmairy=${branchQtys['SUC-01']}, El Brisal=${branchQtys['SUC-02']}, José Osvaldo=${branchQtys['SUC-03']}`, null, true);
       saveCatalogToStorage();
+      apiPost('productos.php', { action: 'save', product: prodData, lots: syncedLots, history: histEntry });
       state.prodModal = null;
       renderApp();
     }
@@ -3206,8 +3609,9 @@
       const idx = PRODUCTS.findIndex(x => x.id === prodId);
       if (idx >= 0) PRODUCTS.splice(idx, 1);
       LOTS = LOTS.filter(l => l.productId !== prodId);
-      logUserAction('Inventario', 'Eliminó producto', `${p.name} (${p.sku || p.id})`);
+      const histEntry = logUserAction('Inventario', 'Eliminó producto', `${p.name} (${p.sku || p.id})`, null, true);
       saveCatalogToStorage();
+      apiPost('productos.php', { action: 'delete', productId: prodId, history: histEntry });
       renderApp();
     }
 
@@ -3291,11 +3695,11 @@
                     <input name="stockS1" type="number" min="0" value="${m.stockS1}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold">
                   </div>
                   <div>
-                    <label class="mb-1 block text-xs font-bold text-slate-700">Farmacia Norte</label>
+                    <label class="mb-1 block text-xs font-bold text-slate-700">Farmacia El Brisal</label>
                     <input name="stockS2" type="number" min="0" value="${m.stockS2}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold">
                   </div>
                   <div>
-                    <label class="mb-1 block text-xs font-bold text-slate-700">Farmacia Sur</label>
+                    <label class="mb-1 block text-xs font-bold text-slate-700">Farmacia José Osvaldo</label>
                     <input name="stockS3" type="number" min="0" value="${m.stockS3}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold">
                   </div>
                 </div>
@@ -3327,10 +3731,8 @@
     });
 
     document.getElementById('active-user-selector').addEventListener('change', (e) => {
-      state.activeUserId = Number(e.target.value);
-      const u = getActiveUser();
-      state.globalBranch = u.branchId;
-      renderApp();
+      const targetId = Number(e.target.value);
+      requestUserSwitch(targetId);
     });
 
     function togglePosTooltips() {
@@ -3382,6 +3784,10 @@
     })();
 
     renderApp();
+    syncFromServer(true);
+    setInterval(() => {
+      if (API_STATE.online) syncFromServer(false, false);
+    }, 25000);
   </script>
 </body>
 </html>
