@@ -233,7 +233,7 @@
 
         if (isInitial || showFeedback) {
           renderApp();
-        } else if (state.isAuthenticated && !state.prodModal && !state.provModal && !state.pos.modal && !state.switchUserModal && state.cart.length === 0) {
+        } else if (state.isAuthenticated && !state.prodModal && !state.provModal && !state.pos.modal && !state.switchUserModal && !state.forcePasswordModal && state.cart.length === 0) {
           const activeTag = document.activeElement ? document.activeElement.tagName : '';
           if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
             renderApp();
@@ -300,6 +300,73 @@
       { id: 4, name: 'Ana Torres', email: 'ana.inv@farmaerp.com', roleId: 'ROL-INV', branchId: 'SUC-01' },
       { id: 5, name: 'Roberto Díaz', email: 'roberto.inv@farmaerp.com', roleId: 'ROL-INV', branchId: 'SUC-03' },
     ];
+
+    const LOCAL_AUTH = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('farma_local_auth_v1') || 'null');
+        if (saved && typeof saved === 'object') {
+          return {
+            passwords: (saved.passwords && typeof saved.passwords === 'object') ? saved.passwords : {},
+            changedUsers: (saved.changedUsers && typeof saved.changedUsers === 'object') ? saved.changedUsers : {}
+          };
+        }
+      } catch { /* ignore */ }
+      return { passwords: {}, changedUsers: {} };
+    })();
+
+    function saveLocalAuth() {
+      try {
+        localStorage.setItem('farma_local_auth_v1', JSON.stringify(LOCAL_AUTH));
+      } catch { /* ignore */ }
+    }
+
+    function getLocalUserPassword(userId) {
+      const key = String(userId);
+      return Object.prototype.hasOwnProperty.call(LOCAL_AUTH.passwords, key)
+        ? LOCAL_AUTH.passwords[key]
+        : '1234';
+    }
+
+    function parseMustChangeFlag(val) {
+      if (typeof val === 'boolean') return val;
+      if (typeof val === 'number') return val !== 0;
+      if (typeof val === 'string') {
+        const normalized = val.trim().toLowerCase();
+        return normalized === '1' || normalized === 'true' || normalized === 'yes';
+      }
+      return false;
+    }
+
+    function userNeedsFirstPasswordChange(user, authResponse = null) {
+      if (!user) return false;
+      if (authResponse && typeof authResponse.mustChangePassword !== 'undefined') {
+        return parseMustChangeFlag(authResponse.mustChangePassword);
+      }
+      if (authResponse && typeof authResponse.must_change_password !== 'undefined') {
+        return parseMustChangeFlag(authResponse.must_change_password);
+      }
+      if (typeof user.mustChangePassword !== 'undefined') {
+        return parseMustChangeFlag(user.mustChangePassword);
+      }
+      if (typeof user.must_change_password !== 'undefined') {
+        return parseMustChangeFlag(user.must_change_password);
+      }
+      return LOCAL_AUTH.changedUsers[String(user.id)] !== true;
+    }
+
+    function markUserPasswordChanged(userId, newPassword) {
+      const key = String(userId);
+      LOCAL_AUTH.changedUsers[key] = true;
+      if (!API_STATE.online && typeof newPassword === 'string' && newPassword.length > 0) {
+        LOCAL_AUTH.passwords[key] = newPassword;
+      }
+      saveLocalAuth();
+      const target = USERS.find(u => Number(u.id) === Number(userId));
+      if (target) {
+        target.mustChangePassword = false;
+        target.must_change_password = 0;
+      }
+    }
 
     const SAVED_PRODS = (() => { try { return JSON.parse(localStorage.getItem('farma_products_v1') || 'null'); } catch { return null; } })();
     const SAVED_LOTS = (() => { try { return JSON.parse(localStorage.getItem('farma_lots_v1') || 'null'); } catch { return null; } })();
@@ -582,7 +649,8 @@
       expandedProvId: null,
       provModal: null,
       provProdFilter: '',
-      switchUserModal: null
+      switchUserModal: null,
+      forcePasswordModal: null
     };
 
     const fmt = (n) => 'RD$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2246,9 +2314,17 @@
                 <tbody class="divide-y">
                   ${USERS.map(u => {
                     const r = ROLES.find(x => x.id === u.roleId) || { name: 'Sin rol', color: 'bg-slate-200' };
+                    const needsFirstChange = userNeedsFirstPasswordChange(u);
                     return `
                       <tr>
-                        <td class="px-4 py-3 font-bold text-slate-900">${u.name}</td>
+                        <td class="px-4 py-3 font-bold text-slate-900">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span>${u.name}</span>
+                            ${needsFirstChange
+                              ? '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">⏳ Cambio de clave pendiente</span>'
+                              : '<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">✓ Clave personalizada</span>'}
+                          </div>
+                        </td>
                         <td class="px-4 py-3"><span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${r.color}">${r.name}</span></td>
                         <td class="px-4 py-3 text-slate-600">${u.branchId === 'ALL' ? 'Todas (Consolidado)' : u.branchId}</td>
                         <td class="px-4 py-3 flex gap-2">
@@ -2318,10 +2394,21 @@
       const roleId = document.getElementById('new-user-role').value;
       const branchId = document.getElementById('new-user-branch').value;
       if (!name) return;
-      const newUser = { id: Date.now(), name, email: '', roleId, branchId };
+      const newUser = { id: Date.now(), name, email: '', roleId, branchId, mustChangePassword: true, must_change_password: 1 };
       USERS.push(newUser);
-      apiPost('roles_usuarios.php', { action: 'add_user', user: { ...newUser, password } }).then((res) => {
-        if (res && res.success && res.id) newUser.id = res.id;
+      LOCAL_AUTH.changedUsers[String(newUser.id)] = false;
+      if (!API_STATE.online) {
+        LOCAL_AUTH.passwords[String(newUser.id)] = password;
+      }
+      saveLocalAuth();
+      apiPost('roles_usuarios.php', { action: 'add_user', user: { ...newUser, password, mustChangePassword: true } }).then((res) => {
+        if (res && res.success && res.id) {
+          const oldKey = String(newUser.id);
+          newUser.id = res.id;
+          delete LOCAL_AUTH.changedUsers[oldKey];
+          LOCAL_AUTH.changedUsers[String(res.id)] = false;
+          saveLocalAuth();
+        }
       });
       renderApp();
     }
@@ -2378,15 +2465,25 @@
       if (API_STATE.online) {
         const res = await apiPost('auth.php', { action: 'login', userId, password });
         if (res && res.success && res.user) {
-          return { ok: true, user: res.user };
+          return {
+            ok: true,
+            user: res.user,
+            mustChangePassword: userNeedsFirstPasswordChange(res.user, res)
+          };
         }
         return { ok: false, error: (res && res.error) ? res.error : 'Contraseña incorrecta. Intenta nuevamente.' };
       }
 
       const found = USERS.find(u => u.id === userId);
       if (!found) return { ok: false, error: 'Usuario no encontrado.' };
-      if (password !== '1234') return { ok: false, error: 'Contraseña incorrecta. Intenta nuevamente.' };
-      return { ok: true, user: found };
+      if (password !== getLocalUserPassword(userId)) {
+        return { ok: false, error: 'Contraseña incorrecta. Intenta nuevamente.' };
+      }
+      return {
+        ok: true,
+        user: found,
+        mustChangePassword: userNeedsFirstPasswordChange(found)
+      };
     }
 
     async function handleLoginForm(e) {
@@ -2410,6 +2507,14 @@
       if (!check.ok) {
         showErr(check.error);
         if (passEl) { passEl.value = ''; passEl.focus(); }
+        return;
+      }
+
+      if (errEl) errEl.classList.add('hidden');
+      if (passEl) passEl.value = '';
+
+      if (check.mustChangePassword) {
+        openForcePasswordModal(check.user.id, pass, 'login');
         return;
       }
       loginAsUser(check.user.id);
@@ -2436,6 +2541,20 @@
       renderSwitchUserModal();
     }
 
+    function completeUserSwitch(targetUserId) {
+      const prevUser = getActiveUser();
+      state.activeUserId = targetUserId;
+      const newUser = getActiveUser();
+      const newRole = getActiveRole();
+      state.globalBranch = newUser.branchId;
+      if (!newRole.permissions.includes(state.tab)) {
+        state.tab = newRole.permissions[0] || 'pos';
+      }
+      logUserAction('Sesión', 'Cambio de usuario', `Cambió sesión de ${prevUser.name} a ${newUser.name} (${newRole.name})`, newUser.branchId);
+      renderApp();
+      if (API_STATE.online) syncFromServer(false, true);
+    }
+
     async function confirmUserSwitch(e) {
       e.preventDefault();
       if (!state.switchUserModal) return;
@@ -2452,19 +2571,265 @@
         }, 30);
         return;
       }
-      const prevUser = getActiveUser();
       state.switchUserModal = null;
       renderSwitchUserModal();
-      state.activeUserId = check.user.id;
-      const newUser = getActiveUser();
-      const newRole = getActiveRole();
-      state.globalBranch = newUser.branchId;
-      if (!newRole.permissions.includes(state.tab)) {
-        state.tab = newRole.permissions[0] || 'pos';
+      if (check.mustChangePassword) {
+        openForcePasswordModal(check.user.id, pass, 'switch');
+        return;
       }
-      logUserAction('Sesión', 'Cambio de usuario', `Cambió sesión de ${prevUser.name} a ${newUser.name} (${newRole.name})`, newUser.branchId);
-      renderApp();
-      if (API_STATE.online) syncFromServer(false, true);
+      completeUserSwitch(check.user.id);
+    }
+
+    function openForcePasswordModal(userId, currentPassword, mode = 'login') {
+      state.forcePasswordModal = {
+        userId: Number(userId),
+        currentPassword: String(currentPassword || ''),
+        mode,
+        error: '',
+        saving: false
+      };
+      renderForcePasswordModal();
+      setTimeout(() => document.getElementById('force-new-pass-input')?.focus(), 40);
+    }
+
+    function closeForcePasswordModal() {
+      state.forcePasswordModal = null;
+      renderForcePasswordModal();
+      const sel = document.getElementById('active-user-selector');
+      if (sel && state.isAuthenticated) sel.value = String(state.activeUserId);
+    }
+
+    function togglePasswordFieldVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const isHidden = inp.type === 'password';
+      inp.type = isHidden ? 'text' : 'password';
+      if (btn) btn.textContent = isHidden ? '🙈' : '👁️';
+    }
+
+    function updateForcePasswordChecklist() {
+      const m = state.forcePasswordModal;
+      if (!m) return;
+      const newPass = (document.getElementById('force-new-pass-input')?.value || '');
+      const confirmPass = (document.getElementById('force-confirm-pass-input')?.value || '');
+
+      const hasMinLen = newPass.trim().length >= 6;
+      const isDifferent = newPass.length > 0 && newPass !== m.currentPassword;
+      const matches = newPass.length > 0 && newPass === confirmPass;
+
+      const setRule = (id, ok, text) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'flex items-center gap-2 text-xs font-semibold ' + (ok ? 'text-emerald-700' : 'text-slate-500');
+        el.innerHTML = `<span class="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-black ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}">${ok ? '✓' : '•'}</span><span>${text}</span>`;
+      };
+
+      setRule('force-rule-len', hasMinLen, 'Mínimo 6 caracteres');
+      setRule('force-rule-diff', isDifferent, 'Diferente a la contraseña temporal / actual');
+      setRule('force-rule-match', matches, 'Las dos contraseñas coinciden');
+
+      const errEl = document.getElementById('force-pass-error');
+      if (errEl && !m.saving) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+
+    function showAuthToast(message) {
+      let toast = document.getElementById('auth-toast-banner');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'auth-toast-banner';
+        toast.className = 'fixed right-4 top-4 z-[70] max-w-sm rounded-2xl border border-emerald-200 bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-2xl transition-opacity duration-300';
+        document.body.appendChild(toast);
+      }
+      toast.textContent = message;
+      toast.style.opacity = '1';
+      toast.classList.remove('hidden');
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 4200);
+    }
+
+    async function confirmForcePasswordChange(e) {
+      e.preventDefault();
+      const m = state.forcePasswordModal;
+      if (!m || m.saving) return;
+
+      const newPass = document.getElementById('force-new-pass-input')?.value || '';
+      const confirmPass = document.getElementById('force-confirm-pass-input')?.value || '';
+      const errEl = document.getElementById('force-pass-error');
+      const submitBtn = document.getElementById('force-pass-submit-btn');
+
+      const showModalError = (msg) => {
+        m.error = msg;
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+      };
+
+      if (newPass.trim().length < 6) {
+        showModalError('La nueva contraseña debe tener al menos 6 caracteres.');
+        document.getElementById('force-new-pass-input')?.focus();
+        return;
+      }
+      if (newPass === m.currentPassword) {
+        showModalError('Debes elegir una contraseña diferente a la contraseña inicial/actual.');
+        document.getElementById('force-new-pass-input')?.focus();
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showModalError('Las contraseñas no coinciden. Verifica ambos campos.');
+        document.getElementById('force-confirm-pass-input')?.focus();
+        return;
+      }
+
+      if (API_STATE.online) {
+        m.saving = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Guardando contraseña...';
+        }
+        const res = await apiPost('auth.php', {
+          action: 'change_password',
+          userId: m.userId,
+          currentPassword: m.currentPassword,
+          newPassword: newPass
+        });
+        m.saving = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Guardar contraseña e ingresar';
+        }
+        if (!res || !res.success) {
+          showModalError(
+            (res && res.error)
+              ? res.error
+              : 'No se pudo guardar la nueva contraseña en el servidor. Verifica que api/auth.php tenga habilitada la acción change_password.'
+          );
+          return;
+        }
+      }
+
+      const targetUser = USERS.find(u => Number(u.id) === Number(m.userId));
+      const mode = m.mode;
+      const userId = m.userId;
+
+      markUserPasswordChanged(userId, newPass);
+      state.forcePasswordModal = null;
+      renderForcePasswordModal();
+
+      if (mode === 'switch') {
+        completeUserSwitch(userId);
+      } else {
+        loginAsUser(userId);
+      }
+      logUserAction(
+        'Sesión',
+        'Cambio de contraseña (primer ingreso)',
+        `${targetUser ? targetUser.name : 'Usuario'} actualizó su contraseña inicial al ingresar por primera vez`,
+        targetUser ? targetUser.branchId : undefined
+      );
+      showAuthToast('✅ Contraseña actualizada correctamente. ¡Bienvenido al sistema!');
+    }
+
+    function renderForcePasswordModal() {
+      let root = document.getElementById('force-password-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'force-password-modal-root';
+        document.body.appendChild(root);
+      }
+      const m = state.forcePasswordModal;
+      if (!m) { root.innerHTML = ''; return; }
+      const target = USERS.find(u => Number(u.id) === Number(m.userId));
+      if (!target) { root.innerHTML = ''; return; }
+      const r = ROLES.find(x => x.id === target.roleId) || { name: 'Sin rol', color: 'bg-slate-200 text-slate-800' };
+      const b = BRANCHES.find(x => x.id === target.branchId);
+      const branchLabel = target.branchId === 'ALL' ? 'Todas las sucursales' : (b ? b.name : target.branchId);
+
+      root.innerHTML = `
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 fade-in">
+            <div class="mb-4 flex items-start justify-between border-b border-slate-100 pb-3.5">
+              <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-xl">🔑</span>
+                <div>
+                  <h3 class="text-base font-black text-slate-900">Cambio de Contraseña Obligatorio</h3>
+                  <p class="text-xs font-medium text-amber-700">Primer ingreso al sistema</p>
+                </div>
+              </div>
+              <button type="button" onclick="closeForcePasswordModal()" title="Cancelar y volver" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">✕</button>
+            </div>
+
+            <div class="mb-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm font-extrabold text-slate-900">${target.name}</div>
+                  <div class="text-xs text-slate-500">${branchLabel}</div>
+                </div>
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${r.color}">${r.name}</span>
+              </div>
+              <p class="mt-2 text-xs leading-relaxed text-slate-600">
+                Por seguridad, como es tu <strong>primer ingreso</strong> debes crear una nueva contraseña personal antes de continuar.
+              </p>
+            </div>
+
+            <form onsubmit="confirmForcePasswordChange(event)" autocomplete="off" class="space-y-3.5">
+              <div>
+                <label for="force-new-pass-input" class="mb-1 block text-xs font-bold text-slate-700">Nueva contraseña</label>
+                <div class="relative">
+                  <input id="force-new-pass-input" type="password" value="" required minlength="6" autocomplete="new-password"
+                    oninput="updateForcePasswordChecklist()"
+                    placeholder="Escribe tu nueva contraseña"
+                    class="w-full rounded-xl border-2 border-slate-300 px-3.5 py-2.5 pr-11 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none">
+                  <button type="button" onclick="togglePasswordFieldVisibility('force-new-pass-input', this)" aria-label="Mostrar u ocultar contraseña"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">👁️</button>
+                </div>
+              </div>
+
+              <div>
+                <label for="force-confirm-pass-input" class="mb-1 block text-xs font-bold text-slate-700">Confirmar nueva contraseña</label>
+                <div class="relative">
+                  <input id="force-confirm-pass-input" type="password" value="" required minlength="6" autocomplete="new-password"
+                    oninput="updateForcePasswordChecklist()"
+                    placeholder="Repite tu nueva contraseña"
+                    class="w-full rounded-xl border-2 border-slate-300 px-3.5 py-2.5 pr-11 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none">
+                  <button type="button" onclick="togglePasswordFieldVisibility('force-confirm-pass-input', this)" aria-label="Mostrar u ocultar confirmación"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">👁️</button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div id="force-rule-len" class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-[10px] font-black text-slate-500">•</span>
+                  <span>Mínimo 6 caracteres</span>
+                </div>
+                <div id="force-rule-diff" class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-[10px] font-black text-slate-500">•</span>
+                  <span>Diferente a la contraseña temporal / actual</span>
+                </div>
+                <div id="force-rule-match" class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-[10px] font-black text-slate-500">•</span>
+                  <span>Las dos contraseñas coinciden</span>
+                </div>
+              </div>
+
+              <div id="force-pass-error" class="${m.error ? '' : 'hidden '}rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">${m.error || ''}</div>
+
+              <div class="flex flex-wrap justify-end gap-2 pt-1">
+                <button type="button" onclick="closeForcePasswordModal()" class="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancelar</button>
+                <button id="force-pass-submit-btn" type="submit" class="rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-600 px-5 py-2.5 text-xs font-black text-white shadow-md hover:opacity-95 disabled:opacity-60">
+                  Guardar contraseña e ingresar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
     }
 
     function renderSwitchUserModal() {
@@ -2528,6 +2893,8 @@
       state.isAuthenticated = false;
       state.cart = [];
       state.pos.modal = null;
+      state.switchUserModal = null;
+      state.forcePasswordModal = null;
       if (API_STATE.online) {
         SALES = [];
         PAYROLLS = [];
@@ -2693,6 +3060,7 @@
         loginEl.classList.add('flex');
         shellEl.classList.add('hidden');
         renderLoginScreen();
+        renderForcePasswordModal();
         return;
       }
 
@@ -2714,6 +3082,7 @@
       renderProductModal();
       renderProviderModal();
       renderSwitchUserModal();
+      renderForcePasswordModal();
     }
 
     function posKitRunScanTest() {
