@@ -31,13 +31,13 @@ jobs:
 
       - name: Validar Secrets configurados
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER || secrets.FTP }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.USUARIO }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD || secrets.PASSWORD || secrets.CONTRASENA || secrets.CLAVE }}
         run: |
           missing=()
-          [ -z "$FTP_SERVER" ] && missing+=("FTP_SERVER")
-          [ -z "$FTP_USERNAME" ] && missing+=("FTP_USERNAME")
+          [ -z "$FTP_SERVER" ] && missing+=("FTP_SERVER (o FTP)")
+          [ -z "$FTP_USERNAME" ] && missing+=("FTP_USERNAME (o USUARIO)")
           [ -z "$FTP_PASSWORD" ] && missing+=("FTP_PASSWORD")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Faltan estos Secrets en GitHub (Settings -> Secrets and variables -> Actions): ${missing[*]}"
@@ -69,9 +69,9 @@ jobs:
 
       - name: Subir archivos a farmaciaosmairy.padronmc.com
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER || secrets.FTP }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.USUARIO }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD || secrets.PASSWORD || secrets.CONTRASENA || secrets.CLAVE }}
           FTP_DIR: ${{ secrets.FTP_DIR }}
           FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
           FTP_PORT: ${{ secrets.FTP_PORT }}
